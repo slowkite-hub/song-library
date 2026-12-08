@@ -217,6 +217,31 @@
   </style>
 </head>
 <body>
+  <!-- شريط التنقل بين الأقسام -->
+<div class="nav-tabs">
+  <button onclick="showSection('player-section')" id="btn-player" class="active">المشغل والكلمات</button>
+  <button onclick="showSection('upload-section')" id="btn-upload">إضافة أغاني</button>
+</div>
+
+<!-- القسم الأول: مشغل الموسيقى والكلمات -->
+<div id="player-section" class="section">
+  <h2>المشغل</h2>
+  <audio id="audio-player" controls></audio>
+  
+  <div class="lyrics-box">
+    <h3>كلمات الأغنية</h3>
+    <p id="lyrics-text">اختر أغنية لعرض كلماتها هنا...</p>
+  </div>
+</div>
+
+<!-- القسم الثاني: إضافة الأغاني (مخفي في البداية) -->
+<div id="upload-section" class="section" style="display: none;">
+  <h2>إضافة أغنية جديدة</h2>
+  <input type="file" id="song-file" accept="audio/*">
+  <input type="text" id="song-title" placeholder="اسم الأغنية">
+  <textarea id="song-lyrics" placeholder="اكتب أو الصق الكلمات هنا..."></textarea>
+  <button onclick="addSong()">حفظ الأغنية</button>
+</div>
   <main>
     <div class="top">
       <h1>My Songs</h1>
