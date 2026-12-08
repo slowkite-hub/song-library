@@ -57,9 +57,23 @@
     .top {
       display: flex;
       align-items: center;
-      justify-content: space-between;
       gap: 12px;
-      margin-bottom: 16px;
+      margin-bottom: 0;
+    }
+    .panel {
+      margin-top: 16px;
+      padding: 16px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--surface);
+    }
+    .panel h2 {
+      margin: 0;
+      font-size: 20px;
+    }
+    .section-note {
+      margin: 4px 0 12px;
+      color: var(--muted);
     }
     .add {
       display: inline-flex;
@@ -78,7 +92,7 @@
     }
     #status {
       min-height: 22px;
-      margin: 8px 0;
+      margin: 8px 0 0;
       color: var(--muted);
     }
     #search {
@@ -139,7 +153,7 @@
       color: var(--muted);
     }
     #details {
-      margin-top: 16px;
+      margin-top: 12px;
       padding: 16px;
       border: 1px solid var(--line);
       border-radius: 12px;
@@ -206,16 +220,24 @@
   <main>
     <div class="top">
       <h1>My Songs</h1>
-      <label class="add">
-        + Add songs
-        <input id="files" type="file" accept="audio/*" multiple>
-      </label>
     </div>
 
-    <p id="status"></p>
-    <input id="search" type="search" placeholder="Search title, artist, or album" hidden>
-    <div id="library"></div>
-    <section id="details" hidden></section>
+    <section class="panel" aria-labelledby="add-heading">
+      <h2 id="add-heading">Add files</h2>
+      <p class="section-note">Choose audio files from your phone. Songs are saved on this device.</p>
+      <label class="add">
+        + Choose audio files
+        <input id="files" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.aif,.aiff,.flac,.ogg,.opus" multiple>
+      </label>
+      <p id="status"></p>
+    </section>
+
+    <section class="panel" aria-labelledby="library-heading">
+      <h2 id="library-heading">Library</h2>
+      <input id="search" type="search" placeholder="Search title, artist, or album" hidden>
+      <div id="library"></div>
+      <section id="details" hidden></section>
+    </section>
   </main>
 
   <script src="./jsmediatags.min.js"></script>
@@ -308,7 +330,7 @@
       $("#search").hidden = songs.length < 6;
 
       if (!songs.length) {
-        library.append(element("p", "empty", "No songs yet. Use + Add songs."));
+        library.append(element("p", "empty", "No songs yet. Use Choose audio files above."));
         return;
       }
 

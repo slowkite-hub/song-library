@@ -1,0 +1,350 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Song Tags</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: one narrow column like a phone screen; library list on top, now-viewing song card below */
+:root{
+  --bg:#EEF0F4; --surface:#FFFFFF; --fg:#151821; --muted:#5D6475; --line:#D8DCE5; --accent:#2D47E0; --accent-soft:#E3E8FF; --danger:#C0342B;
+  --display:"Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --body:"Inter", system-ui, -apple-system, sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0E1016; --surface:#171A23; --fg:#ECEEF4; --muted:#9AA1B4; --line:#2A2F3D; --accent:#8C9DFF; --accent-soft:#232A4A; --danger:#FF7A70; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0E1016; --surface:#171A23; --fg:#ECEEF4; --muted:#9AA1B4; --line:#2A2F3D; --accent:#8C9DFF; --accent-soft:#232A4A; --danger:#FF7A70; color-scheme:dark}
+html,body{background:var(--bg);color:var(--fg)}
+body{font-family:var(--body);font-size:15px;line-height:1.5;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px));padding-block:20px 40px}
+.wrap{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+.panel{display:flex;flex-direction:column;gap:12px;padding:18px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
+h1{font-family:var(--display);font-weight:700;font-size:1.7rem;margin:0;letter-spacing:-.01em}
+.sub{color:var(--muted);margin:2px 0 0}
+.pick{display:flex;align-items:center;justify-content:center;gap:10px;padding:16px;border:2px dashed var(--line);border-radius:14px;
+  background:var(--surface);color:var(--accent);font-weight:600;cursor:pointer;text-align:center;position:relative}
+.pick:hover,.pick:focus-within{border-color:var(--accent)}
+.pick input{position:absolute;opacity:0;width:1px;height:1px}
+.label{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600;margin:0 0 6px}
+.libhead{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.libhead h2{font-family:var(--display);font-size:1.2rem;margin:0}
+.count{color:var(--muted);font-size:.85rem;font-variant-numeric:tabular-nums}
+.search{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;padding:9px 12px;background:var(--surface);color:var(--fg);font:inherit;margin:8px 0}
+.list{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface)}
+.empty{padding:16px;color:var(--muted);margin:0}
+.row{display:flex;gap:12px;align-items:center;padding:10px 12px;border:0;border-top:1px solid var(--line);background:none;color:inherit;
+  font:inherit;text-align:left;cursor:pointer;width:100%}
+.row:first-child{border-top:0}
+.row[aria-current="true"]{background:var(--accent-soft)}
+.row:focus-visible,button:focus-visible,textarea:focus-visible,a:focus-visible,.search:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.thumb{width:40px;height:40px;border-radius:6px;flex:none;object-fit:cover;background:var(--accent-soft)}
+.rtext{min-width:0}
+.rtitle{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rartist{color:var(--muted);font-size:.85rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:16px}
+.head{display:flex;gap:16px;align-items:center}
+.art{width:104px;height:104px;border-radius:10px;object-fit:cover;flex:none;background:var(--accent-soft);
+  display:grid;place-items:center;color:var(--accent);font-family:var(--display);font-size:2.4rem}
+.meta{min-width:0}
+.title{font-family:var(--display);font-weight:700;font-size:1.45rem;line-height:1.15;margin:0;text-wrap:balance;overflow-wrap:anywhere}
+dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:8px 0 0}
+dt{color:var(--muted);font-size:.85rem}
+dd{margin:0;font-weight:500;overflow-wrap:anywhere}
+audio{width:100%}
+.lyrics{white-space:pre-wrap;font-size:1rem;line-height:1.7;margin:0;max-width:65ch}
+.none{color:var(--muted);margin:0}
+textarea{width:100%;min-height:140px;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;padding:10px;
+  background:var(--bg);color:var(--fg);font:inherit;resize:vertical}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.btn{border:0;border-radius:999px;padding:8px 16px;font:inherit;font-weight:600;cursor:pointer;background:var(--accent);color:var(--surface);text-decoration:none}
+.btn.ghost{background:var(--accent-soft);color:var(--accent)}
+.btn.danger{background:none;color:var(--danger);border:1px solid var(--danger)}
+.tag{display:inline-block;font-size:.72rem;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent)}
+.status{color:var(--muted);font-size:.85rem;margin:0}
+@media (max-width:420px){.art{width:84px;height:84px}.title{font-size:1.25rem}}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Song Tags</h1>
+    <p class="sub">Add songs from your phone. They're saved in My Library with their artist, album, picture and lyrics.</p>
+  </header>
+
+  <section class="panel" aria-labelledby="addHeading">
+    <h2 id="addHeading">Add songs</h2>
+    <p class="sub">Choose audio files from your phone. Songs are saved on this device.</p>
+    <label class="pick" for="files">
+      <input id="files" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.aif,.aiff,.flac,.ogg,.opus" multiple>
+      <span>＋ Choose audio files</span>
+    </label>
+    <p class="status" id="status" hidden></p>
+  </section>
+
+  <section class="panel" id="libSec" aria-labelledby="libraryHeading">
+    <div class="libhead"><h2 id="libraryHeading">My Library</h2><span class="count" id="count"></span></div>
+    <input class="search" id="search" type="search" placeholder="Search songs, artists, albums" hidden>
+    <div class="list" id="list"><p class="empty">Loading your songs…</p></div>
+    <section class="card" id="card" aria-live="polite"></section>
+  </section>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsmediatags/3.9.5/jsmediatags.min.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+let songs = [];        // {id, blob, name, size, title, artist, album, year, track, genre, lyrics, artBlob, added, src, art}
+let current = null;    // id of song shown
+let query = "";
+
+const EXAMPLE = {
+  example:true, title:"Paper Lanterns", artist:"The Quiet Hours", album:"Night Market", year:"2024", track:"3", genre:"Indie folk",
+  lyrics:"We hung the lanterns on the line\nAnd watched them sway against the sky\nYou said the light was only borrowed\nI said we'd keep it for a while\n\n(Example song made up for this preview)"
+};
+
+/* ---------- small storage helpers ---------- */
+function store(k, v){ try{ v==null ? localStorage.removeItem(k) : localStorage.setItem(k, v) }catch(e){} }
+function load(k){ try{ return localStorage.getItem(k) }catch(e){ return null } }
+const keyFor = s => "lyrics:" + (s.artist||"") + "|" + (s.title||"");
+const artKey = s => "art:" + (s.artist||"") + "|" + (s.title||"");
+const artFor = s => s.art || (s.example ? null : load(artKey(s)));
+const geniusURL = s => "https://genius.com/search?q=" + encodeURIComponent([s.artist, s.title].filter(Boolean).join(" "));
+
+/* ---------- My Library: songs kept in this browser's IndexedDB ---------- */
+let dbp = null;
+function openDB(){
+  if(dbp) return dbp;
+  dbp = new Promise((res, rej) => {
+    try{
+      const r = indexedDB.open("song-tags", 1);
+      r.onupgradeneeded = () => r.result.createObjectStore("songs", {keyPath:"id"});
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    }catch(e){ rej(e) }
+  });
+  return dbp;
+}
+async function tx(mode, fn){
+  const db = await openDB();
+  return new Promise((res, rej) => {
+    const t = db.transaction("songs", mode), os = t.objectStore("songs");
+    const out = fn(os);
+    t.oncomplete = () => res(out && out.result !== undefined ? out.result : undefined);
+    t.onerror = () => rej(t.error); t.onabort = () => rej(t.error);
+  });
+}
+const dbAll = () => tx("readonly", os => os.getAll());
+const dbPut = rec => tx("readwrite", os => os.put(rec));
+const dbDel = id => tx("readwrite", os => os.delete(id));
+
+function toRecord(s){ const {src, art, ...rec} = s; return rec }
+function hydrate(rec){
+  return {...rec, src: URL.createObjectURL(rec.blob), art: rec.artBlob ? URL.createObjectURL(rec.artBlob) : null};
+}
+
+/* ---------- reading tags ---------- */
+function guessFromName(name){
+  const base = name.replace(/\.[^.]+$/, "").replace(/^\d+[\s.\-_]+/, "");
+  const parts = base.split(/\s+-\s+/);
+  return parts.length > 1 ? {artist:parts[0].trim(), title:parts.slice(1).join(" - ").trim()} : {title:base.trim()};
+}
+function pictureBlob(pic){
+  if(!pic || !pic.data) return null;
+  try{ return new Blob([new Uint8Array(pic.data)], {type: pic.format || "image/jpeg"}) }catch(e){ return null }
+}
+function findLyrics(t){
+  const l = t.lyrics;
+  if(l) return typeof l === "string" ? l : (l.lyrics || l.text || "");
+  const raw = t.tags || t;
+  for(const k of Object.keys(raw)){
+    if(/^(USLT|ULT|LYRICS|UNSYNCEDLYRICS|©lyr)$/i.test(k)){
+      const d = raw[k] && (raw[k].data ?? raw[k]);
+      if(typeof d === "string") return d;
+      if(d && (d.lyrics || d.text)) return d.lyrics || d.text;
+    }
+  }
+  return "";
+}
+function readTags(file){
+  return new Promise(res => {
+    if(!window.jsmediatags){ res({}); return }
+    window.jsmediatags.read(file, { onSuccess: r => res(r.tags || {}), onError: () => res({}) });
+  });
+}
+
+function setStatus(msg){ const s = $("#status"); s.hidden = !msg; s.textContent = msg || "" }
+
+async function addFiles(list){
+  let added = 0, skipped = 0, failed = 0, firstId = null;
+  for(const [n, file] of list.entries()){
+    setStatus(`Adding ${n+1} of ${list.length}: ${file.name}`);
+    if(songs.some(s => s.name === file.name && s.size === file.size)){ skipped++; continue }
+    const t = await readTags(file);
+    const g = guessFromName(file.name);
+    const rec = {
+      id: (crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random()),
+      blob: file, name: file.name, size: file.size, added: Date.now(),
+      title: t.title || g.title, artist: t.artist || g.artist || "", album: t.album || "",
+      year: t.year || "", track: t.track || "", genre: t.genre || "",
+      lyrics: (findLyrics(t) || "").trim(), artBlob: pictureBlob(t.picture),
+      tagged: !!(t.title || t.artist || t.album)
+    };
+    try{ await dbPut(rec) }catch(e){ failed++; continue }
+    const s = hydrate(rec); songs.push(s); added++;
+    if(!firstId) firstId = s.id;
+  }
+  const parts = [];
+  if(added) parts.push(`Added ${added} song${added>1?"s":""} to My Library.`);
+  if(skipped) parts.push(`${skipped} already in your library.`);
+  if(failed) parts.push(`${failed} couldn't be saved. Your phone may be out of space for this app.`);
+  setStatus(parts.join(" "));
+  sortSongs(); renderList();
+  if(firstId) show(firstId);
+}
+
+function sortSongs(){
+  songs.sort((a,b) => (a.artist||"").localeCompare(b.artist||"") || (a.album||"").localeCompare(b.album||"") ||
+    (parseInt(a.track)||0) - (parseInt(b.track)||0) || (a.title||"").localeCompare(b.title||""));
+}
+
+/* ---------- rendering ---------- */
+function el(tag, cls, text){ const e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = text; return e }
+
+function renderList(){
+  const list = $("#list"); list.textContent = "";
+  $("#count").textContent = songs.length ? `${songs.length} song${songs.length>1?"s":""}` : "";
+  $("#search").hidden = songs.length < 6;
+  if(!songs.length){ list.append(el("p", "empty", "No songs yet. Tap “Choose audio files” above and they'll be saved here.")); return }
+  const q = query.trim().toLowerCase();
+  const shown = q ? songs.filter(s => [s.title, s.artist, s.album].join(" ").toLowerCase().includes(q)) : songs;
+  if(!shown.length){ list.append(el("p", "empty", "No songs match your search.")); return }
+  shown.forEach(s => {
+    const b = el("button", "row"); b.type = "button"; b.id = "song-" + s.id;
+    b.setAttribute("aria-current", s.id === current ? "true" : "false");
+    const art = artFor(s);
+    if(art){ const im = el("img", "thumb"); im.src = art; im.alt = ""; b.append(im) } else b.append(el("div", "thumb"));
+    const tx = el("div", "rtext");
+    tx.append(el("div", "rtitle", s.title || "Unknown song"), el("div", "rartist", [s.artist, s.album].filter(Boolean).join(" · ") || "Unknown artist"));
+    b.append(tx);
+    b.onclick = () => show(s.id);
+    list.append(b);
+  });
+}
+
+function show(id){
+  current = id;
+  renderList();
+  const s = songs.find(x => x.id === id);
+  if(!s) return;
+  renderCard(s);
+  $("#card").scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block:"start"});
+}
+
+function pickPicture(s){
+  const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*";
+  inp.onchange = () => {
+    const f = inp.files[0]; if(!f) return;
+    const img = new Image();
+    img.onload = () => {
+      const size = 400, c = document.createElement("canvas"); c.width = c.height = size;
+      const m = Math.min(img.width, img.height);
+      c.getContext("2d").drawImage(img, (img.width-m)/2, (img.height-m)/2, m, m, 0, 0, size, size);
+      store(artKey(s), c.toDataURL("image/jpeg", 0.85));
+      URL.revokeObjectURL(img.src); renderList(); renderCard(s);
+    };
+    img.src = URL.createObjectURL(f);
+  };
+  inp.click();
+}
+
+function renderCard(s){
+  const card = $("#card"); card.textContent = "";
+  const head = el("div", "head");
+  const art = artFor(s);
+  if(art){ const im = el("img", "art"); im.src = art; im.alt = "Album cover"; head.append(im) }
+  else head.append(el("div", "art", "♪"));
+  const meta = el("div", "meta");
+  if(s.example) meta.append(el("span", "tag", "Example"));
+  meta.append(el("h2", "title", s.title || "Unknown song"));
+  const dl = el("dl");
+  const add = (k, v) => { if(v){ dl.append(el("dt", null, k), el("dd", null, v)) } };
+  add("Artist", s.artist || "Unknown");
+  add("Album", s.album || "Unknown");
+  add("Year", s.year); add("Track", s.track); add("Genre", s.genre);
+  meta.append(dl); head.append(meta); card.append(head);
+
+  if(s.src){ const a = el("audio"); a.controls = true; a.src = s.src; a.preload = "metadata"; card.append(a) }
+  const tools = el("div", "btns");
+  const g = el("a", "btn", "Lyrics on Genius ↗"); g.href = geniusURL(s); g.target = "_blank"; g.rel = "noopener";
+  tools.append(g);
+  if(!s.example && !s.art){
+    const p = el("button", "btn ghost", load(artKey(s)) ? "Change picture" : "Set picture"); p.type = "button"; p.onclick = () => pickPicture(s);
+    tools.append(p);
+  }
+  card.append(tools);
+  if(!s.example && !s.tagged) card.append(el("p", "none", "This file has no saved song details, so the name comes from the file name."));
+
+  const sec = el("div");
+  sec.append(el("p", "label", "Lyrics"));
+  const saved = s.example ? null : load(keyFor(s));
+  const text = s.lyrics || saved || "";
+  if(text){
+    sec.append(el("p", "lyrics", text));
+    if(!s.lyrics && saved){
+      const btns = el("div", "btns"); btns.style.marginTop = "12px";
+      const ed = el("button", "btn ghost", "Edit lyrics"); ed.type = "button"; ed.onclick = () => editor(s, sec, saved);
+      btns.append(ed); sec.append(btns);
+    }
+  } else if(!s.example){
+    sec.append(el("p", "none", "No lyrics are saved inside this file. Tap “Lyrics on Genius” above, copy them, then paste them here."));
+    const btns = el("div", "btns"); btns.style.marginTop = "12px";
+    const addB = el("button", "btn", "Add lyrics"); addB.type = "button"; addB.onclick = () => editor(s, sec, "");
+    btns.append(addB); sec.append(btns);
+  }
+  card.append(sec);
+
+  if(!s.example){
+    const rm = el("button", "btn danger", "Remove from My Library"); rm.type = "button"; rm.id = "removeBtn";
+    let armed = false;
+    rm.onclick = async () => {
+      if(!armed){ armed = true; rm.textContent = "Tap again to remove"; setTimeout(() => { armed = false; rm.textContent = "Remove from My Library" }, 4000); return }
+      try{ await dbDel(s.id) }catch(e){ setStatus("Couldn't remove that song. Try again."); return }
+      URL.revokeObjectURL(s.src); if(s.art) URL.revokeObjectURL(s.art);
+      songs = songs.filter(x => x.id !== s.id);
+      setStatus(`Removed “${s.title || s.name}”.`);
+      current = null; renderList();
+      if(songs.length) show(songs[0].id); else renderCard(EXAMPLE);
+    };
+    const wrap = el("div", "btns"); wrap.append(rm); card.append(wrap);
+  }
+}
+
+function editor(s, sec, value){
+  sec.textContent = "";
+  sec.append(el("p", "label", "Lyrics"));
+  const ta = el("textarea"); ta.id = "lyricsInput"; ta.value = value; ta.placeholder = "Paste the lyrics here";
+  const btns = el("div", "btns"); btns.style.marginTop = "10px";
+  const save = el("button", "btn", "Save"); save.type = "button";
+  save.onclick = () => { store(keyFor(s), ta.value.trim() || null); renderCard(s) };
+  const cancel = el("button", "btn ghost", "Cancel"); cancel.type = "button"; cancel.onclick = () => renderCard(s);
+  btns.append(save, cancel); sec.append(ta, btns); ta.focus();
+}
+
+/* ---------- start ---------- */
+$("#files").addEventListener("change", e => { const f = [...e.target.files]; e.target.value = ""; if(f.length) addFiles(f) });
+$("#search").addEventListener("input", e => { query = e.target.value; renderList() });
+renderCard(EXAMPLE);
+
+(async () => {
+  try{ if(navigator.storage && navigator.storage.persist) await navigator.storage.persist() }catch(e){}
+  try{
+    const recs = await dbAll();
+    songs = (recs || []).map(hydrate);
+    sortSongs(); renderList();
+    if(songs.length) { current = songs[0].id; renderList(); renderCard(songs[0]) }
+  }catch(e){
+    songs = []; renderList();
+    setStatus("This browser won't let the app save songs (private browsing can cause this). You can still add songs, but they won't be kept.");
+  }
+})();
+</script>
+
+</body></html>
