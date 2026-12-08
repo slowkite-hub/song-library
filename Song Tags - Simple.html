@@ -533,6 +533,24 @@
     } else {
       $("#status").textContent = "This browser doesn't support offline app installation.";
     }
+    function showSection(sectionId) {
+  // 1. إخفاء جميع الأقسام
+  document.getElementById('player-section').style.display = 'none';
+  document.getElementById('upload-section').style.display = 'none';
+
+  // 2. إظهار القسم المطلوب فقط
+  document.getElementById(sectionId).style.display = 'block';
+
+  // 3. تحديث شكل الأزرار (اختياري لتمييز الزر النشط)
+  document.getElementById('btn-player').classList.remove('active');
+  document.getElementById('btn-upload').classList.remove('active');
+  
+  if (sectionId === 'player-section') {
+    document.getElementById('btn-player').classList.add('active');
+  } else {
+    document.getElementById('btn-upload').classList.add('active');
+  }
+}
   </script>
 </body>
 </html>
