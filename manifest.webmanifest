@@ -1,0 +1,22 @@
+{
+  "name": "My Song Library",
+  "short_name": "My Songs",
+  "start_url": "./Song%20Tags%20-%20Simple.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f5f7",
+  "theme_color": "#3d57db",
+  "icons": [
+    {
+      "src": "./song-app-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "./song-app-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
