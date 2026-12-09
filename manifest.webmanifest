@@ -1,11 +1,11 @@
 {
   "name": "My Song Library",
   "short_name": "My Songs",
-  "start_url": "./Song%20Tags%20-%20Simple.html",
+  "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f4f5f7",
-  "theme_color": "#3d57db",
+  "background_color": "#101411",
+  "theme_color": "#101411",
   "icons": [
     {
       "src": "./song-app-icon-192.png",
