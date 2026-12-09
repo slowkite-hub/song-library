@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#3d57db">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./song-app-icon-192.png">
+  <link rel="apple-touch-icon" href="./song-app-icon-192.png">
+  <title>My Song Library</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f4f5f7;
+      --surface: #fff;
+      --text: #17191f;
+      --muted: #707680;
+      --line: #dfe2e8;
+      --accent: #3d57db;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #111318;
+        --surface: #1b1e25;
+        --text: #f1f3f7;
+        --muted: #a9afbb;
+        --line: #30343d;
+        --accent: #91a1ff;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 15px/1.5 system-ui, sans-serif;
+    }
+    main {
+      width: min(680px, calc(100% - 32px));
+      margin: 24px auto;
+    }
+    h1, h2 { margin: 0; }
+    h1 { font-size: 28px; }
+    h2 { font-size: 20px; }
+    button, input, textarea {
+      font: inherit;
+    }
+    button, input[type="search"], textarea {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+    button {
+      cursor: pointer;
+    }
+    .top {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 0;
+    }
+    .panel {
+      margin-top: 16px;
+      padding: 16px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--surface);
+    }
+    .panel h2 {
+      margin: 0;
+      font-size: 20px;
+    }
+    .section-note {
+      margin: 4px 0 12px;
+      color: var(--muted);
+    }
+    .add {
+      display: inline-flex;
+      padding: 9px 14px;
+      border-radius: 8px;
+      background: var(--accent);
+      color: white;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .add input {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+    }
+    #status {
+      min-height: 22px;
+      margin: 8px 0 0;
+      color: var(--muted);
+    }
+    #search {
+      width: 100%;
+      margin: 12px 0;
+      padding: 10px 12px;
+      background: var(--surface);
+      color: var(--text);
+    }
+    #library {
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--surface);
+    }
+    .song {
+      display: flex;
+      width: 100%;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 12px;
+      border: 0;
+      border-bottom: 1px solid var(--line);
+      background: transparent;
+      color: inherit;
+      text-align: left;
+    }
+    .song:last-child { border-bottom: 0; }
+    .song.selected { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+    .art {
+      width: 48px;
+      height: 48px;
+      flex: none;
+      border-radius: 6px;
+      object-fit: cover;
+      background: var(--line);
+      display: grid;
+      place-items: center;
+      color: var(--muted);
+    }
+    .song-info { min-width: 0; }
+    .song-title {
+      overflow: hidden;
+      font-weight: 700;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .song-meta {
+      overflow: hidden;
+      color: var(--muted);
+      font-size: 13px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .empty {
+      margin: 0;
+      padding: 18px;
+      color: var(--muted);
+    }
+    #details {
+      margin-top: 12px;
+      padding: 16px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--surface);
+    }
+    #details[hidden] { display: none; }
+    .details-head {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 12px;
+    }
+    .details-head .art {
+      width: 96px;
+      height: 96px;
+    }
+    .details-meta { min-width: 0; }
+    .details-meta p {
+      margin: 4px 0 0;
+      color: var(--muted);
+    }
+    audio {
+      width: 100%;
+      margin: 8px 0;
+    }
+    .actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin: 12px 0;
+    }
+    .actions button, .actions a {
+      padding: 8px 12px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--surface);
+      color: var(--text);
+      text-decoration: none;
+    }
+    .actions .remove {
+      color: #c23a33;
+      border-color: #c23a33;
+    }
+    #lyrics {
+      white-space: pre-wrap;
+      line-height: 1.7;
+    }
+    textarea {
+      width: 100%;
+      min-height: 180px;
+      padding: 10px;
+      background: var(--bg);
+      color: var(--text);
+      resize: vertical;
+    }
+    @media (max-width: 480px) {
+      main { width: calc(100% - 20px); margin: 14px auto; }
+      .top { align-items: flex-start; }
+      .details-head .art { width: 72px; height: 72px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- شريط التنقل بين الأقسام -->
+<div class="nav-tabs">
+  <button onclick="showSection('player-section')" id="btn-player" class="active">المشغل والكلمات</button>
+  <button onclick="showSection('upload-section')" id="btn-upload">إضافة أغاني</button>
+</div>
+
+<!-- القسم الأول: مشغل الموسيقى والكلمات -->
+<div id="player-section" class="section">
+  <h2>المشغل</h2>
+  <audio id="audio-player" controls></audio>
+  
+  <div class="lyrics-box">
+    <h3>كلمات الأغنية</h3>
+    <p id="lyrics-text">اختر أغنية لعرض كلماتها هنا...</p>
+  </div>
+</div>
+
+<!-- القسم الثاني: إضافة الأغاني (مخفي في البداية) -->
+<div id="upload-section" class="section" style="display: none;">
+  <h2>إضافة أغنية جديدة</h2>
+  <input type="file" id="song-file" accept="audio/*">
+  <input type="text" id="song-title" placeholder="اسم الأغنية">
+  <textarea id="song-lyrics" placeholder="اكتب أو الصق الكلمات هنا..."></textarea>
+  <button onclick="addSong()">حفظ الأغنية</button>
+</div>
+  <main>
+    <div class="top">
+      <h1>My Songs</h1>
+    </div>
+
+    <section class="panel" aria-labelledby="add-heading">
+      <h2 id="add-heading">Add files</h2>
+      <p class="section-note">Choose audio files from your phone. Songs are saved on this device.</p>
+      <label class="add">
+        + Choose audio files
+        <input id="files" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.aif,.aiff,.flac,.ogg,.opus" multiple>
+      </label>
+      <p id="status"></p>
+    </section>
+
+    <section class="panel" aria-labelledby="library-heading">
+      <h2 id="library-heading">Library</h2>
+      <input id="search" type="search" placeholder="Search title, artist, or album" hidden>
+      <div id="library"></div>
+      <section id="details" hidden></section>
+    </section>
+  </main>
+
+  <script src="./jsmediatags.min.js"></script>
+  <script>
+    const $ = (selector) => document.querySelector(selector);
+    let songs = [];
+    let selectedId = null;
+
+    function element(tag, className, text) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text != null) node.textContent = text;
+      return node;
+    }
+
+    function openDatabase() {
+      return new Promise((resolve, reject) => {
+        const request = indexedDB.open("simple-song-library", 1);
+        request.onupgradeneeded = () => request.result.createObjectStore("songs", { keyPath: "id" });
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+    }
+
+    async function database(action, record) {
+      const db = await openDatabase();
+      return new Promise((resolve, reject) => {
+        const transaction = db.transaction("songs", action === "get" ? "readonly" : "readwrite");
+        const store = transaction.objectStore("songs");
+        let request;
+
+        if (action === "get") request = store.getAll();
+        if (action === "put") request = store.put(record);
+        if (action === "delete") request = store.delete(record);
+
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+    }
+
+    function guessName(fileName) {
+      const name = fileName.replace(/\.[^.]+$/, "").replace(/^\d+[ ._-]+/, "");
+      const separator = name.indexOf(" - ");
+      return separator < 0
+        ? { title: name, artist: "" }
+        : { artist: name.slice(0, separator).trim(), title: name.slice(separator + 3).trim() };
+    }
+
+    function readTags(file) {
+      return new Promise((resolve) => {
+        if (!window.jsmediatags) return resolve({});
+        window.jsmediatags.read(file, {
+          onSuccess: ({ tags }) => resolve(tags || {}),
+          onError: () => resolve({})
+        });
+      });
+    }
+
+    function pictureUrl(picture) {
+      if (!picture || !picture.data) return null;
+      const bytes = new Uint8Array(picture.data);
+      return URL.createObjectURL(new Blob([bytes], { type: picture.format || "image/jpeg" }));
+    }
+
+    function lyricsFrom(tags) {
+      if (typeof tags.lyrics === "string") return tags.lyrics;
+      if (tags.lyrics && (tags.lyrics.lyrics || tags.lyrics.text)) {
+        return tags.lyrics.lyrics || tags.lyrics.text;
+      }
+      for (const [key, value] of Object.entries(tags)) {
+        if (/^(USLT|LYRICS|UNSYNCEDLYRICS)$/i.test(key)) {
+          if (typeof value === "string") return value;
+          if (value && (value.lyrics || value.text)) return value.lyrics || value.text;
+        }
+      }
+      return "";
+    }
+
+    function hydrate(record) {
+      return {
+        ...record,
+        audioUrl: URL.createObjectURL(record.file),
+        artUrl: record.picture ? URL.createObjectURL(record.picture) : null
+      };
+    }
+
+    function renderLibrary() {
+      const library = $("#library");
+      library.textContent = "";
+      $("#search").hidden = songs.length < 6;
+
+      if (!songs.length) {
+        library.append(element("p", "empty", "No songs yet. Use Choose audio files above."));
+        return;
+      }
+
+      const query = $("#search").value.toLowerCase().trim();
+      const visible = songs.filter((song) =>
+        [song.title, song.artist, song.album].join(" ").toLowerCase().includes(query)
+      );
+
+      if (!visible.length) {
+        library.append(element("p", "empty", "No matching songs."));
+        return;
+      }
+
+      visible.forEach((song) => {
+        const button = element("button", "song");
+        button.type = "button";
+        button.classList.toggle("selected", song.id === selectedId);
+
+        if (song.artUrl) {
+          const art = element("img", "art");
+          art.src = song.artUrl;
+          art.alt = "";
+          button.append(art);
+        } else {
+          button.append(element("div", "art", "♪"));
+        }
+
+        const info = element("div", "song-info");
+        info.append(element("div", "song-title", song.title || "Unknown title"));
+        info.append(element("div", "song-meta", [song.artist, song.album].filter(Boolean).join(" · ") || "Unknown artist"));
+        button.append(info);
+        button.onclick = () => selectSong(song.id);
+        library.append(button);
+      });
+    }
+
+    function renderDetails(song) {
+      const details = $("#details");
+      details.hidden = false;
+      details.textContent = "";
+
+      const head = element("div", "details-head");
+      if (song.artUrl) {
+        const art = element("img", "art");
+        art.src = song.artUrl;
+        art.alt = "Album artwork";
+        head.append(art);
+      } else {
+        head.append(element("div", "art", "♪"));
+      }
+
+      const meta = element("div", "details-meta");
+      meta.append(element("h2", null, song.title || "Unknown title"));
+      meta.append(element("p", null, [song.artist, song.album, song.year].filter(Boolean).join(" · ") || "Unknown artist"));
+      head.append(meta);
+      details.append(head);
+
+      const audio = element("audio");
+      audio.controls = true;
+      audio.src = song.audioUrl;
+      details.append(audio);
+
+      const actions = element("div", "actions");
+      const genius = element("a", null, "Find on Genius");
+      genius.href = "https://genius.com/search?q=" + encodeURIComponent([song.artist, song.title].filter(Boolean).join(" "));
+      genius.target = "_blank";
+      genius.rel = "noopener";
+      actions.append(genius);
+
+      const remove = element("button", "remove", "Remove");
+      remove.onclick = () => removeSong(song);
+      actions.append(remove);
+      details.append(actions);
+
+      details.append(element("h2", null, "Lyrics"));
+      if (song.lyrics) {
+        details.append(element("p", null, ""));
+        $("#details > p:last-child").textContent = song.lyrics;
+        $("#details > p:last-child").id = "lyrics";
+      } else {
+        const textarea = element("textarea");
+        textarea.placeholder = "Paste lyrics here";
+        const save = element("button", null, "Save lyrics");
+        save.onclick = () => {
+          song.lyrics = textarea.value.trim();
+          database("put", {
+            id: song.id, file: song.file, picture: song.picture,
+            title: song.title, artist: song.artist, album: song.album,
+            year: song.year, genre: song.genre, lyrics: song.lyrics
+          }).then(() => renderDetails(song));
+        };
+        const lyricsActions = element("div", "actions");
+        lyricsActions.append(save);
+        details.append(textarea, lyricsActions);
+      }
+    }
+
+    async function removeSong(song) {
+      if (!confirm(`Remove "${song.title || "this song"}"?`)) return;
+      await database("delete", song.id);
+      if (song.audioUrl) URL.revokeObjectURL(song.audioUrl);
+      if (song.artUrl) URL.revokeObjectURL(song.artUrl);
+      songs = songs.filter((item) => item.id !== song.id);
+      selectedId = null;
+      $("#details").hidden = true;
+      renderLibrary();
+    }
+
+    function selectSong(id) {
+      selectedId = id;
+      renderLibrary();
+      renderDetails(songs.find((song) => song.id === id));
+    }
+
+    async function addFiles(files) {
+      let added = 0;
+      for (const file of files) {
+        if (songs.some((song) => song.name === file.name && song.size === file.size)) continue;
+
+        $("#status").textContent = `Reading ${file.name}…`;
+        const tags = await readTags(file);
+        const guessed = guessName(file.name);
+        const picture = tags.picture ? new Blob(
+          [new Uint8Array(tags.picture.data)],
+          { type: tags.picture.format || "image/jpeg" }
+        ) : null;
+
+        const record = {
+          id: crypto.randomUUID(),
+          file,
+          name: file.name,
+          size: file.size,
+          title: tags.title || guessed.title,
+          artist: tags.artist || guessed.artist,
+          album: tags.album || "",
+          year: tags.year || "",
+          genre: tags.genre || "",
+          lyrics: lyricsFrom(tags).trim(),
+          picture
+        };
+
+        await database("put", record);
+        songs.push(hydrate(record));
+        added++;
+      }
+
+      songs.sort((a, b) => (a.artist || "").localeCompare(b.artist || "") || (a.title || "").localeCompare(b.title || ""));
+      $("#status").textContent = added ? `Added ${added} song${added === 1 ? "" : "s"}.` : "These songs are already in the library.";
+      renderLibrary();
+      if (added) selectSong(songs[0].id);
+    }
+
+    $("#files").addEventListener("change", (event) => {
+      const files = [...event.target.files];
+      event.target.value = "";
+      if (files.length) addFiles(files);
+    });
+    $("#search").addEventListener("input", renderLibrary);
+
+    (async () => {
+      try {
+        const records = await database("get");
+        songs = records.map(hydrate);
+        songs.sort((a, b) => (a.artist || "").localeCompare(b.artist || "") || (a.title || "").localeCompare(b.title || ""));
+        renderLibrary();
+      } catch (error) {
+        $("#status").textContent = "This browser could not open the song library.";
+      }
+    })();
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./service-worker.js").catch(() => {
+        $("#status").textContent = "Offline support couldn't be set up. Open this page online and try again.";
+      });
+    } else {
+      $("#status").textContent = "This browser doesn't support offline app installation.";
+   script>
+</body>
+</html>
