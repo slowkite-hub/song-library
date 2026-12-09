@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#3d57db">
+  <meta name="theme-color" content="#101411">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="manifest" href="./manifest.webmanifest">
@@ -12,100 +12,348 @@
   <title>My Song Library</title>
   <style>
     :root {
-      color-scheme: light dark;
-      --bg: #f4f5f7;
-      --surface: #fff;
-      --text: #17191f;
-      --muted: #707680;
-      --line: #dfe2e8;
-      --accent: #3d57db;
-    }
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --bg: #111318;
-        --surface: #1b1e25;
-        --text: #f1f3f7;
-        --muted: #a9afbb;
-        --line: #30343d;
-        --accent: #91a1ff;
-      }
+      color-scheme: dark;
+      --bg: #101411;
+      --surface: #191e1a;
+      --surface-raised: #222923;
+      --text: #f3f6f3;
+      --muted: #9da89f;
+      --line: #2b342d;
+      --accent: #b6f36b;
+      --accent-ink: #17200f;
+      --danger: #ff8a80;
     }
     * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
     body {
       margin: 0;
       background: var(--bg);
       color: var(--text);
       font: 15px/1.5 system-ui, sans-serif;
     }
-    main {
-      width: min(680px, calc(100% - 32px));
-      margin: 24px auto;
+    button, input, textarea { font: inherit; }
+    button { color: inherit; cursor: pointer; }
+    button:focus-visible, input:focus-visible, textarea:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 3px;
     }
-    h1, h2 { margin: 0; }
-    h1 { font-size: 28px; }
-    h2 { font-size: 20px; }
-    button, input, textarea {
-      font: inherit;
+    .app-shell {
+      display: flex;
+      width: min(100%, 560px);
+      min-height: 100svh;
+      flex-direction: column;
+      margin: 0 auto;
+      padding: max(20px, env(safe-area-inset-top)) 24px calc(104px + env(safe-area-inset-bottom));
     }
-    button, input[type="search"], textarea {
-      border: 1px solid var(--line);
-      border-radius: 8px;
-    }
-    button {
-      cursor: pointer;
-    }
-    .top {
+    .app-header {
       display: flex;
       align-items: center;
       gap: 12px;
-      margin-bottom: 0;
+      min-height: 54px;
+      margin-bottom: 22px;
     }
-    .panel {
-      margin-top: 16px;
+    .brand-mark {
+      display: grid;
+      width: 42px;
+      height: 42px;
+      flex: none;
+      place-items: center;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--surface);
+      color: var(--accent);
+      font-size: 24px;
+      font-weight: 700;
+    }
+    .header-copy { min-width: 0; }
+    .eyebrow {
+      margin: 0 0 2px;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 750;
+      letter-spacing: .14em;
+    }
+    .track-context {
+      overflow: hidden;
+      margin: 0;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 550;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .player-view {
+      display: flex;
+      flex: 1;
+      align-items: center;
+      justify-content: center;
+    }
+    .player-content {
+      display: flex;
+      width: 100%;
+      flex-direction: column;
+      align-items: center;
+    }
+    .cover-frame {
+      position: relative;
+      overflow: hidden;
+      width: min(100%, 420px);
+      aspect-ratio: 1;
+      border: 1px solid rgba(255,255,255,.07);
+      border-radius: 28px;
+      background: linear-gradient(145deg, #29372a, #171d19 65%, #232b24);
+      box-shadow: 0 22px 65px rgba(0,0,0,.32);
+    }
+    .cover-frame img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .cover-placeholder {
+      display: grid;
+      width: 100%;
+      height: 100%;
+      place-items: center;
+      color: rgba(182,243,107,.8);
+    }
+    .cover-placeholder svg { width: 72px; height: 72px; }
+    .track-heading {
+      width: 100%;
+      margin: 20px 0 0;
+      text-align: center;
+    }
+    .track-title {
+      overflow: hidden;
+      margin: 0;
+      font-size: clamp(24px, 6vw, 32px);
+      font-weight: 750;
+      letter-spacing: -.035em;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .lyrics-area {
+      width: 100%;
+      margin-top: 8px;
+      text-align: center;
+    }
+    .lyrics-toggle {
+      padding: 6px 12px;
+      border: 0;
+      border-radius: 999px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 650;
+    }
+    .lyrics-toggle:hover { color: var(--text); }
+    .lyrics-panel {
+      max-height: 190px;
+      overflow: auto;
+      margin-top: 8px;
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--surface);
+      text-align: left;
+    }
+    #lyrics-text {
+      margin: 0;
+      white-space: pre-wrap;
+      line-height: 1.7;
+    }
+    #lyrics-input, .edit-form input {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--bg);
+      color: var(--text);
+    }
+    #lyrics-input {
+      min-height: 110px;
+      resize: vertical;
+    }
+    .lyrics-save {
+      margin-top: 8px;
+      padding: 8px 12px;
+      border: 0;
+      border-radius: 999px;
+      background: var(--surface-raised);
+      font-size: 13px;
+      font-weight: 650;
+    }
+    .playback-controls {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: clamp(28px, 10vw, 52px);
+      margin: 18px 0 14px;
+    }
+    .playback-controls button {
+      display: grid;
+      width: 52px;
+      height: 52px;
+      place-items: center;
+      border: 0;
+      border-radius: 50%;
+      background: transparent;
+      color: var(--text);
+    }
+    .playback-controls button:not(:disabled):hover { background: var(--surface-raised); }
+    .playback-controls .play-toggle {
+      width: 68px;
+      height: 68px;
+      background: var(--accent);
+      color: var(--accent-ink);
+      box-shadow: 0 8px 28px rgba(182,243,107,.16);
+    }
+    .playback-controls .play-toggle:not(:disabled):hover { background: #c6ff7c; }
+    .playback-controls button:disabled { color: #5b655d; cursor: default; }
+    .playback-controls svg { width: 24px; height: 24px; }
+    .playback-controls .play-toggle svg { width: 28px; height: 28px; }
+    .player-extra { position: relative; }
+    .more-toggle {
+      padding: 8px 14px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .more-menu {
+      position: absolute;
+      z-index: 2;
+      top: calc(100% + 8px);
+      left: 50%;
+      display: grid;
+      min-width: 190px;
+      gap: 4px;
+      padding: 6px;
+      transform: translateX(-50%);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--surface-raised);
+      box-shadow: 0 14px 36px rgba(0,0,0,.35);
+    }
+    .more-menu button, .more-menu a {
+      padding: 10px 12px;
+      border: 0;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--text);
+      text-align: left;
+      text-decoration: none;
+    }
+    .more-menu button:hover, .more-menu a:hover { background: var(--surface); }
+    .more-menu .remove { color: var(--danger); }
+    .edit-form {
+      display: grid;
+      width: 100%;
+      gap: 12px;
+      margin-top: 18px;
       padding: 16px;
       border: 1px solid var(--line);
-      border-radius: 12px;
+      border-radius: 16px;
       background: var(--surface);
+      text-align: left;
     }
-    .panel h2 {
+    .edit-form label {
+      display: grid;
+      gap: 6px;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 650;
+    }
+    .edit-form input[type="file"] { padding: 8px; }
+    .form-actions {
+      display: flex;
+      gap: 8px;
+    }
+    .form-actions button {
+      min-height: 42px;
+      padding: 8px 14px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--surface-raised);
+      font-weight: 650;
+    }
+    .form-actions .save {
+      border-color: var(--accent);
+      background: var(--accent);
+      color: var(--accent-ink);
+    }
+    .player-status, #status {
+      min-height: 20px;
+      margin: 8px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+      text-align: center;
+    }
+    .library-view {
+      flex: 1;
+      padding-bottom: 20px;
+    }
+    .library-heading { margin: 8px 0 20px; }
+    .library-heading h1 {
       margin: 0;
-      font-size: 20px;
+      font-size: 30px;
+      letter-spacing: -.04em;
     }
-    .section-note {
-      margin: 4px 0 12px;
+    .library-heading p {
+      margin: 4px 0 0;
       color: var(--muted);
     }
-    .add {
+    .add-panel {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: var(--surface);
+    }
+    .add-copy { min-width: 0; }
+    .add-copy strong { display: block; font-size: 14px; }
+    .add-copy span { color: var(--muted); font-size: 12px; }
+    .add-button {
+      position: relative;
       display: inline-flex;
-      padding: 9px 14px;
-      border-radius: 8px;
+      flex: none;
+      align-items: center;
+      gap: 7px;
+      padding: 10px 13px;
+      border-radius: 999px;
       background: var(--accent);
-      color: white;
-      font-weight: 700;
+      color: var(--accent-ink);
+      font-size: 13px;
+      font-weight: 750;
       cursor: pointer;
     }
-    .add input {
+    .add-button svg { width: 17px; height: 17px; }
+    .add-button input {
       position: absolute;
       width: 1px;
       height: 1px;
-      opacity: 0;
-    }
-    #status {
-      min-height: 22px;
-      margin: 8px 0 0;
-      color: var(--muted);
+      overflow: hidden;
+      clip: rect(0,0,0,0);
+      white-space: nowrap;
     }
     #search {
       width: 100%;
-      margin: 12px 0;
-      padding: 10px 12px;
+      margin: 0 0 12px;
+      padding: 12px 14px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
       background: var(--surface);
       color: var(--text);
     }
     #library {
       overflow: hidden;
       border: 1px solid var(--line);
-      border-radius: 10px;
+      border-radius: 16px;
       background: var(--surface);
     }
     .song {
@@ -113,7 +361,7 @@
       width: 100%;
       align-items: center;
       gap: 12px;
-      padding: 10px 12px;
+      padding: 11px 13px;
       border: 0;
       border-bottom: 1px solid var(--line);
       background: transparent;
@@ -121,17 +369,18 @@
       text-align: left;
     }
     .song:last-child { border-bottom: 0; }
-    .song.selected { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+    .song:hover { background: var(--surface-raised); }
+    .song.selected { box-shadow: inset 3px 0 var(--accent); }
     .art {
+      display: grid;
       width: 48px;
       height: 48px;
       flex: none;
-      border-radius: 6px;
-      object-fit: cover;
-      background: var(--line);
-      display: grid;
       place-items: center;
-      color: var(--muted);
+      border-radius: 10px;
+      background: var(--surface-raised);
+      color: var(--accent);
+      object-fit: cover;
     }
     .song-info { min-width: 0; }
     .song-title {
@@ -151,111 +400,155 @@
       margin: 0;
       padding: 18px;
       color: var(--muted);
+      text-align: center;
     }
-    #details {
-      margin-top: 12px;
-      padding: 16px;
-      border: 1px solid var(--line);
-      border-radius: 12px;
-      background: var(--surface);
-    }
-    #details[hidden] { display: none; }
-    .details-head {
+    .bottom-nav {
+      position: fixed;
+      z-index: 5;
+      right: 0;
+      bottom: 0;
+      left: 0;
       display: flex;
-      align-items: center;
-      gap: 16px;
-      margin-bottom: 12px;
-    }
-    .details-head .art {
-      width: 96px;
-      height: 96px;
-    }
-    .details-meta { min-width: 0; }
-    .details-meta p {
-      margin: 4px 0 0;
-      color: var(--muted);
-    }
-    audio {
-      width: 100%;
-      margin: 8px 0;
-    }
-    .actions {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-      margin: 12px 0;
-    }
-    .actions button, .actions a {
-      padding: 8px 12px;
-      border: 1px solid var(--line);
-      border-radius: 999px;
-      background: var(--surface);
-      color: var(--text);
-      text-decoration: none;
-    }
-    .actions .remove {
-      color: #c23a33;
-      border-color: #c23a33;
-    }
-    .song-editor {
-      display: grid;
+      width: min(100%, 560px);
       gap: 10px;
-      margin: 12px 0;
+      margin: 0 auto;
+      padding: 10px 24px calc(10px + env(safe-area-inset-bottom));
+      border-top: 1px solid rgba(255,255,255,.06);
+      background: rgba(16,20,17,.92);
+      backdrop-filter: blur(18px);
     }
-    .song-editor label {
-      display: grid;
-      gap: 4px;
-      font-weight: 600;
+    .nav-tab {
+      display: flex;
+      min-height: 52px;
+      flex: 1;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      border: 0;
+      border-radius: 999px;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 700;
     }
-    .song-editor input {
-      width: 100%;
-      padding: 8px;
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      background: var(--surface);
-      color: var(--text);
+    .nav-tab svg { width: 20px; height: 20px; }
+    .nav-tab[aria-current="page"] {
+      background: var(--accent);
+      color: var(--accent-ink);
     }
-    #lyrics {
-      white-space: pre-wrap;
-      line-height: 1.7;
+    @media (max-width: 420px) {
+      .app-shell { padding-right: 18px; padding-left: 18px; }
+      .app-header { margin-bottom: 16px; }
+      .cover-frame { border-radius: 22px; }
+      .bottom-nav { padding-right: 18px; padding-left: 18px; }
     }
-    textarea {
-      width: 100%;
-      min-height: 180px;
-      padding: 10px;
-      background: var(--bg);
-      color: var(--text);
-      resize: vertical;
-    }
-    @media (max-width: 480px) {
-      main { width: calc(100% - 20px); margin: 14px auto; }
-      .top { align-items: flex-start; }
-      .details-head .art { width: 72px; height: 72px; }
+    @media (min-width: 700px) {
+      body { background: radial-gradient(ellipse at 50% 20%, #1a241b 0, var(--bg) 60%); }
+      .app-shell { border-right: 1px solid rgba(255,255,255,.04); border-left: 1px solid rgba(255,255,255,.04); }
+      .bottom-nav { border-right: 1px solid rgba(255,255,255,.04); border-left: 1px solid rgba(255,255,255,.04); }
     }
   </style>
 </head>
 <body>
-  <main>
-    <div class="top">
-      <h1>My Songs</h1>
-    </div>
+  <main class="app-shell">
+    <header class="app-header">
+      <div class="brand-mark" aria-hidden="true">♫</div>
+      <div class="header-copy">
+        <p class="eyebrow">NOW PLAYING</p>
+        <p id="track-context" class="track-context">Choose a song to start listening</p>
+      </div>
+    </header>
 
-    <section class="panel" aria-labelledby="add-heading">
-      <h2 id="add-heading">Add files</h2>
-      <p class="section-note">Choose audio files from your phone. Songs are saved on this device.</p>
-      <label class="add">
-        + Choose audio files
-        <input id="files" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.aif,.aiff,.flac,.ogg,.opus" multiple>
-      </label>
-      <p id="status"></p>
+    <section id="player-view" class="player-view" aria-label="Player">
+      <div class="player-content">
+        <div class="cover-frame">
+          <div id="cover-placeholder" class="cover-placeholder" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+          </div>
+          <img id="cover-image" alt="" hidden>
+        </div>
+
+        <div class="track-heading">
+          <h1 id="track-title" class="track-title">Your next favorite song</h1>
+        </div>
+
+        <div class="lyrics-area">
+          <button id="lyrics-toggle" class="lyrics-toggle" type="button" aria-expanded="false" hidden>Show lyrics</button>
+          <div id="lyrics-panel" class="lyrics-panel" hidden>
+            <p id="lyrics-text"></p>
+            <textarea id="lyrics-input" placeholder="Paste lyrics here" hidden></textarea>
+            <button id="save-lyrics" class="lyrics-save" type="button" hidden>Save lyrics</button>
+          </div>
+        </div>
+
+        <div class="playback-controls" aria-label="Playback controls">
+          <button id="previous-track" type="button" aria-label="Previous track" disabled>
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h2v14H6zM19 6v12l-9-6z"/></svg>
+          </button>
+          <button id="play-toggle" class="play-toggle" type="button" aria-label="Play" disabled>
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+          </button>
+          <button id="next-track" type="button" aria-label="Next track" disabled>
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM5 6v12l9-6z"/></svg>
+          </button>
+        </div>
+
+        <div class="player-extra">
+          <button id="more-toggle" class="more-toggle" type="button" aria-expanded="false" hidden>More options</button>
+          <div id="more-menu" class="more-menu" hidden>
+            <button id="edit-details" type="button">Edit artist &amp; cover</button>
+            <a id="genius-link" target="_blank" rel="noopener">Find on Genius</a>
+            <button id="remove-song" class="remove" type="button">Remove song</button>
+          </div>
+        </div>
+
+        <form id="edit-form" class="edit-form" hidden>
+          <label>Artist
+            <input id="artist-input" type="text" autocomplete="off">
+          </label>
+          <label>Replace cover image
+            <input id="cover-input" type="file" accept="image/*">
+          </label>
+          <div class="form-actions">
+            <button class="save" type="submit">Save changes</button>
+            <button id="cancel-edit" type="button">Cancel</button>
+          </div>
+        </form>
+        <p id="player-status" class="player-status" role="status" aria-live="polite"></p>
+      </div>
     </section>
 
-    <section class="panel" aria-labelledby="library-heading">
-      <h2 id="library-heading">Library</h2>
+    <section id="library-view" class="library-view" aria-label="Library" hidden>
+      <div class="library-heading">
+        <h1>Library</h1>
+        <p>Your music, saved on this device.</p>
+      </div>
+      <div class="add-panel">
+        <div class="add-copy">
+          <strong>Add to your library</strong>
+          <span>Choose audio files from your device</span>
+        </div>
+        <label class="add-button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          Add songs
+          <input id="files" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.aif,.aiff,.flac,.ogg,.opus" multiple>
+        </label>
+      </div>
+      <p id="status" role="status" aria-live="polite"></p>
       <input id="search" type="search" placeholder="Search title, artist, or album" hidden>
       <div id="library"></div>
-      <section id="details" hidden></section>
     </section>
+
+    <nav class="bottom-nav" aria-label="Main navigation">
+      <button id="player-tab" class="nav-tab" type="button" aria-current="page">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+        Player
+      </button>
+      <button id="library-tab" class="nav-tab" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 1 4 17.5z"/><path d="M4 17.5A2.5 2.5 0 0 1 6.5 15H20M8 7h8M8 10h8"/></svg>
+        Library
+      </button>
+    </nav>
+    <audio id="audio" preload="metadata" hidden></audio>
   </main>
 
   <script src="./jsmediatags.min.js"></script>
@@ -263,6 +556,8 @@
     const $ = (selector) => document.querySelector(selector);
     let songs = [];
     let selectedId = null;
+    let lyricsOpen = false;
+    let moreOpen = false;
     let editingDetails = false;
 
     function element(tag, className, text) {
@@ -343,13 +638,82 @@
       };
     }
 
+    function storedRecord(song, updates = {}) {
+      const { audioUrl, artUrl, ...record } = song;
+      return { ...record, ...updates };
+    }
+
+    function showView(view) {
+      $("#player-view").hidden = view !== "player";
+      $("#library-view").hidden = view !== "library";
+      if (view === "player") $("#player-tab").setAttribute("aria-current", "page");
+      else $("#player-tab").removeAttribute("aria-current");
+      if (view === "library") $("#library-tab").setAttribute("aria-current", "page");
+      else $("#library-tab").removeAttribute("aria-current");
+    }
+
+    function renderPlaybackState() {
+      const button = $("#play-toggle");
+      const playing = !$("#audio").paused;
+      button.setAttribute("aria-label", playing ? "Pause" : "Play");
+      button.innerHTML = playing
+        ? '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>'
+        : '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
+    }
+
+    function reportPlaybackFailure(error) {
+      if (error && error.name === "AbortError") return;
+      console.error("Could not start playback.", error);
+      $("#player-status").textContent = "Playback couldn't start. Try again.";
+    }
+
+    function renderPlayer() {
+      const song = songs.find((item) => item.id === selectedId);
+      const audio = $("#audio");
+      const cover = $("#cover-image");
+      const hasLyrics = Boolean(song && song.lyrics);
+      const index = songs.findIndex((item) => item.id === selectedId);
+
+      $("#track-context").textContent = song
+        ? `${song.artist || "Unknown artist"} · ${song.album || "Unknown album"}`
+        : "Choose a song from your library";
+      $("#track-title").textContent = song ? song.title || "Unknown title" : "Your next favorite song";
+      cover.hidden = !song || !song.artUrl;
+      if (cover.hidden) cover.removeAttribute("src");
+      else cover.src = song.artUrl;
+      $("#cover-placeholder").hidden = !cover.hidden;
+      $("#lyrics-toggle").hidden = !song;
+      $("#lyrics-toggle").textContent = lyricsOpen ? "Hide lyrics" : "Show lyrics";
+      $("#lyrics-toggle").setAttribute("aria-expanded", String(lyricsOpen));
+      $("#lyrics-panel").hidden = !song || !lyricsOpen;
+      $("#lyrics-text").textContent = hasLyrics ? song.lyrics : "";
+      $("#lyrics-text").hidden = !hasLyrics;
+      $("#lyrics-input").hidden = !song || hasLyrics;
+      $("#save-lyrics").hidden = !song || hasLyrics;
+      $("#lyrics-input").value = song ? song.lyrics || "" : "";
+      $("#previous-track").disabled = !song || index <= 0;
+      $("#next-track").disabled = !song || index < 0 || index >= songs.length - 1;
+      $("#play-toggle").disabled = !song;
+      $("#more-toggle").hidden = !song;
+      $("#more-toggle").setAttribute("aria-expanded", String(moreOpen));
+      $("#more-menu").hidden = !song || !moreOpen || editingDetails;
+      $("#edit-form").hidden = !song || !editingDetails;
+      $("#player-status").textContent = "";
+      if (song) {
+        $("#genius-link").href = "https://genius.com/search?q=" +
+          encodeURIComponent([song.artist, song.title].filter(Boolean).join(" "));
+      }
+      if (!song && !audio.paused) audio.pause();
+      renderPlaybackState();
+    }
+
     function renderLibrary() {
       const library = $("#library");
       library.textContent = "";
       $("#search").hidden = songs.length < 6;
 
       if (!songs.length) {
-        library.append(element("p", "empty", "No songs yet. Use Choose audio files above."));
+        library.append(element("p", "empty", "No songs yet. Add audio files to get started."));
         return;
       }
 
@@ -367,6 +731,7 @@
         const button = element("button", "song");
         button.type = "button";
         button.classList.toggle("selected", song.id === selectedId);
+        button.setAttribute("aria-label", `Play ${song.title || "Unknown title"} by ${song.artist || "Unknown artist"}`);
 
         if (song.artUrl) {
           const art = element("img", "art");
@@ -386,160 +751,104 @@
       });
     }
 
-    function renderDetails(song) {
-      const details = $("#details");
-      details.hidden = false;
-      details.textContent = "";
+    async function saveSongDetails(event) {
+      event.preventDefault();
+      const song = songs.find((item) => item.id === selectedId);
+      if (!song) return;
 
-      const head = element("div", "details-head");
-      if (song.artUrl) {
-        const art = element("img", "art");
-        art.src = song.artUrl;
-        art.alt = "Album artwork";
-        head.append(art);
-      } else {
-        head.append(element("div", "art", "♪"));
+      const cover = $("#cover-input").files[0];
+      if (cover && cover.type && !cover.type.startsWith("image/")) {
+        $("#player-status").textContent = "Please choose an image file for the cover.";
+        return;
       }
 
-      const meta = element("div", "details-meta");
-      meta.append(element("h2", null, song.title || "Unknown title"));
-      meta.append(element("p", null, [song.artist, song.album, song.year].filter(Boolean).join(" · ") || "Unknown artist"));
-      head.append(meta);
-      details.append(head);
-
-      const audio = element("audio");
-      audio.controls = true;
-      audio.src = song.audioUrl;
-      details.append(audio);
-
-      if (editingDetails) {
-        const editor = element("form", "song-editor");
-        const artistLabel = element("label", null, "Artist");
-        const artistInput = element("input");
-        artistInput.type = "text";
-        artistInput.value = song.artist || "";
-        artistLabel.append(artistInput);
-
-        const coverLabel = element("label", null, "Replace cover image");
-        const coverInput = element("input");
-        coverInput.type = "file";
-        coverInput.accept = "image/*";
-        coverLabel.append(coverInput);
-
-        const editorActions = element("div", "actions");
-        const saveChanges = element("button", null, "Save changes");
-        saveChanges.type = "submit";
-        const cancelChanges = element("button", null, "Cancel");
-        cancelChanges.type = "button";
-        cancelChanges.onclick = () => {
-          editingDetails = false;
-          renderDetails(song);
-        };
-        editorActions.append(saveChanges, cancelChanges);
-        editor.append(artistLabel, coverLabel, editorActions);
-        editor.onsubmit = async (event) => {
-          event.preventDefault();
-          const cover = coverInput.files[0];
-          if (cover && !cover.type.startsWith("image/")) {
-            $("#status").textContent = "Please choose an image file for the cover.";
-            return;
-          }
-
-          const artist = artistInput.value.trim();
-          const picture = cover || song.picture;
-          const record = {
-            id: song.id,
-            file: song.file,
-            name: song.name,
-            size: song.size,
-            title: song.title,
-            artist,
-            album: song.album,
-            year: song.year,
-            genre: song.genre,
-            lyrics: song.lyrics,
-            picture
-          };
-
-          try {
-            await database("put", record);
-            if (song.artUrl) URL.revokeObjectURL(song.artUrl);
-            song.artist = artist;
-            song.picture = picture;
-            song.artUrl = picture ? URL.createObjectURL(picture) : null;
-            editingDetails = false;
-            songs.sort((a, b) => (a.artist || "").localeCompare(b.artist || "") || (a.title || "").localeCompare(b.title || ""));
-            renderLibrary();
-            renderDetails(song);
-            $("#status").textContent = "Song details updated.";
-          } catch (error) {
-            console.error("Could not save song details.", error);
-            $("#status").textContent = "Couldn't save song details. Please try again.";
-          }
-        };
-        details.append(editor);
+      const artist = $("#artist-input").value.trim();
+      const picture = cover || song.picture || null;
+      try {
+        await database("put", storedRecord(song, { artist, picture }));
+        if (song.artUrl) URL.revokeObjectURL(song.artUrl);
+        song.artist = artist;
+        song.picture = picture;
+        song.artUrl = picture ? URL.createObjectURL(picture) : null;
+        editingDetails = false;
+        moreOpen = false;
+        songs.sort((a, b) => (a.artist || "").localeCompare(b.artist || "") ||
+          (a.title || "").localeCompare(b.title || ""));
+        renderLibrary();
+        renderPlayer();
+        $("#player-status").textContent = "Song details updated.";
+      } catch (error) {
+        console.error("Could not save song details.", error);
+        $("#player-status").textContent = "Couldn't save song details. Please try again.";
       }
+    }
 
-      const actions = element("div", "actions");
-      const genius = element("a", null, "Find on Genius");
-      genius.href = "https://genius.com/search?q=" + encodeURIComponent([song.artist, song.title].filter(Boolean).join(" "));
-      genius.target = "_blank";
-      genius.rel = "noopener";
-      actions.append(genius);
+    async function saveLyrics() {
+      const song = songs.find((item) => item.id === selectedId);
+      if (!song) return;
 
-      if (!editingDetails) {
-        const edit = element("button", null, "Edit artist & cover");
-        edit.onclick = () => {
-          editingDetails = true;
-          renderDetails(song);
-        };
-        actions.append(edit);
-      }
-
-      const remove = element("button", "remove", "Remove");
-      remove.onclick = () => removeSong(song);
-      actions.append(remove);
-      details.append(actions);
-
-      details.append(element("h2", null, "Lyrics"));
-      if (song.lyrics) {
-        details.append(element("p", null, ""));
-        $("#details > p:last-child").textContent = song.lyrics;
-        $("#details > p:last-child").id = "lyrics";
-      } else {
-        const textarea = element("textarea");
-        textarea.placeholder = "Paste lyrics here";
-        const save = element("button", null, "Save lyrics");
-        save.onclick = () => {
-          song.lyrics = textarea.value.trim();
-          database("put", {
-            id: song.id, file: song.file, picture: song.picture,
-            title: song.title, artist: song.artist, album: song.album,
-            year: song.year, genre: song.genre, lyrics: song.lyrics
-          }).then(() => renderDetails(song));
-        };
-        const lyricsActions = element("div", "actions");
-        lyricsActions.append(save);
-        details.append(textarea, lyricsActions);
+      const lyrics = $("#lyrics-input").value.trim();
+      try {
+        await database("put", storedRecord(song, { lyrics }));
+        song.lyrics = lyrics;
+        lyricsOpen = true;
+        renderPlayer();
+      } catch (error) {
+        console.error("Could not save lyrics.", error);
+        $("#player-status").textContent = "Couldn't save lyrics. Please try again.";
       }
     }
 
     async function removeSong(song) {
       if (!confirm(`Remove "${song.title || "this song"}"?`)) return;
-      await database("delete", song.id);
+      try {
+        await database("delete", song.id);
+      } catch (error) {
+        console.error("Could not remove song.", error);
+        $("#player-status").textContent = "Couldn't remove this song. Please try again.";
+        return;
+      }
+      const audio = $("#audio");
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.load();
       if (song.audioUrl) URL.revokeObjectURL(song.audioUrl);
       if (song.artUrl) URL.revokeObjectURL(song.artUrl);
       songs = songs.filter((item) => item.id !== song.id);
       selectedId = null;
-      $("#details").hidden = true;
+      editingDetails = false;
+      moreOpen = false;
       renderLibrary();
+      renderPlayer();
     }
 
-    function selectSong(id) {
+    function selectSong(id, autoplay = false) {
+      const song = songs.find((item) => item.id === id);
+      if (!song) return;
+      const audio = $("#audio");
+      const changed = selectedId !== id;
       selectedId = id;
+      lyricsOpen = false;
+      moreOpen = false;
       editingDetails = false;
+      showView("player");
+      if (changed) {
+        audio.pause();
+        audio.src = song.audioUrl;
+        audio.load();
+      }
       renderLibrary();
-      renderDetails(songs.find((song) => song.id === id));
+      renderPlayer();
+      if (autoplay) {
+        audio.play().catch(reportPlaybackFailure);
+      }
+    }
+
+    function changeTrack(offset) {
+      const index = songs.findIndex((song) => song.id === selectedId);
+      if (index < 0) return;
+      const next = songs[index + offset];
+      if (next) selectSong(next.id, true);
     }
 
     async function addFiles(files) {
@@ -580,6 +889,60 @@
       if (added) selectSong(songs[0].id);
     }
 
+    $("#player-tab").addEventListener("click", () => showView("player"));
+    $("#library-tab").addEventListener("click", () => showView("library"));
+    $("#play-toggle").addEventListener("click", async () => {
+      const audio = $("#audio");
+      if (audio.paused) {
+        try {
+          await audio.play();
+        } catch (error) {
+          reportPlaybackFailure(error);
+        }
+      } else {
+        audio.pause();
+      }
+    });
+    $("#previous-track").addEventListener("click", () => changeTrack(-1));
+    $("#next-track").addEventListener("click", () => changeTrack(1));
+    $("#audio").addEventListener("play", renderPlaybackState);
+    $("#audio").addEventListener("pause", renderPlaybackState);
+    $("#audio").addEventListener("ended", () => {
+      const index = songs.findIndex((song) => song.id === selectedId);
+      if (index >= 0 && index < songs.length - 1) selectSong(songs[index + 1].id, true);
+      else renderPlaybackState();
+    });
+    $("#audio").addEventListener("error", () => {
+      if (songs.some((song) => song.id === selectedId)) {
+        $("#player-status").textContent = "This audio file couldn't be played in this browser.";
+      }
+    });
+    $("#lyrics-toggle").addEventListener("click", () => {
+      lyricsOpen = !lyricsOpen;
+      renderPlayer();
+    });
+    $("#save-lyrics").addEventListener("click", saveLyrics);
+    $("#more-toggle").addEventListener("click", () => {
+      moreOpen = !moreOpen;
+      renderPlayer();
+    });
+    $("#edit-details").addEventListener("click", () => {
+      moreOpen = false;
+      editingDetails = true;
+      const song = songs.find((item) => item.id === selectedId);
+      $("#artist-input").value = song ? song.artist || "" : "";
+      $("#cover-input").value = "";
+      renderPlayer();
+    });
+    $("#edit-form").addEventListener("submit", saveSongDetails);
+    $("#cancel-edit").addEventListener("click", () => {
+      editingDetails = false;
+      renderPlayer();
+    });
+    $("#remove-song").addEventListener("click", () => {
+      const song = songs.find((item) => item.id === selectedId);
+      if (song) removeSong(song);
+    });
     $("#files").addEventListener("change", (event) => {
       const files = [...event.target.files];
       event.target.value = "";
@@ -593,17 +956,20 @@
         songs = records.map(hydrate);
         songs.sort((a, b) => (a.artist || "").localeCompare(b.artist || "") || (a.title || "").localeCompare(b.title || ""));
         renderLibrary();
+        if (songs.length) selectSong(songs[0].id);
+        else renderPlayer();
       } catch (error) {
-        $("#status").textContent = "This browser could not open the song library.";
+        console.error("This browser could not open the song library.", error);
+        $("#player-status").textContent = "This browser could not open the song library.";
       }
     })();
 
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("./service-worker.js").catch(() => {
-        $("#status").textContent = "Offline support couldn't be set up. Open this page online and try again.";
+        $("#player-status").textContent = "Offline support couldn't be set up. Open this page online and try again.";
       });
     } else {
-      $("#status").textContent = "This browser doesn't support offline app installation.";
+      $("#player-status").textContent = "This browser doesn't support offline app installation.";
     }
   </script>
 </body>
