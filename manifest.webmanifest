@@ -2,7 +2,7 @@
   "name": "My Song Library",
   "short_name": "My Songs",
   "start_url": "./index.html",
-  "scope": "./",
+  "scope":"/song-library/,
   "display": "standalone",
   "background_color": "#101411",
   "theme_color": "#101411",
