@@ -197,6 +197,24 @@
       color: #c23a33;
       border-color: #c23a33;
     }
+    .song-editor {
+      display: grid;
+      gap: 10px;
+      margin: 12px 0;
+    }
+    .song-editor label {
+      display: grid;
+      gap: 4px;
+      font-weight: 600;
+    }
+    .song-editor input {
+      width: 100%;
+      padding: 8px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--surface);
+      color: var(--text);
+    }
     #lyrics {
       white-space: pre-wrap;
       line-height: 1.7;
@@ -245,6 +263,7 @@
     const $ = (selector) => document.querySelector(selector);
     let songs = [];
     let selectedId = null;
+    let editingDetails = false;
 
     function element(tag, className, text) {
       const node = document.createElement(tag);
@@ -393,12 +412,89 @@
       audio.src = song.audioUrl;
       details.append(audio);
 
+      if (editingDetails) {
+        const editor = element("form", "song-editor");
+        const artistLabel = element("label", null, "Artist");
+        const artistInput = element("input");
+        artistInput.type = "text";
+        artistInput.value = song.artist || "";
+        artistLabel.append(artistInput);
+
+        const coverLabel = element("label", null, "Replace cover image");
+        const coverInput = element("input");
+        coverInput.type = "file";
+        coverInput.accept = "image/*";
+        coverLabel.append(coverInput);
+
+        const editorActions = element("div", "actions");
+        const saveChanges = element("button", null, "Save changes");
+        saveChanges.type = "submit";
+        const cancelChanges = element("button", null, "Cancel");
+        cancelChanges.type = "button";
+        cancelChanges.onclick = () => {
+          editingDetails = false;
+          renderDetails(song);
+        };
+        editorActions.append(saveChanges, cancelChanges);
+        editor.append(artistLabel, coverLabel, editorActions);
+        editor.onsubmit = async (event) => {
+          event.preventDefault();
+          const cover = coverInput.files[0];
+          if (cover && !cover.type.startsWith("image/")) {
+            $("#status").textContent = "Please choose an image file for the cover.";
+            return;
+          }
+
+          const artist = artistInput.value.trim();
+          const picture = cover || song.picture;
+          const record = {
+            id: song.id,
+            file: song.file,
+            name: song.name,
+            size: song.size,
+            title: song.title,
+            artist,
+            album: song.album,
+            year: song.year,
+            genre: song.genre,
+            lyrics: song.lyrics,
+            picture
+          };
+
+          try {
+            await database("put", record);
+            if (song.artUrl) URL.revokeObjectURL(song.artUrl);
+            song.artist = artist;
+            song.picture = picture;
+            song.artUrl = picture ? URL.createObjectURL(picture) : null;
+            editingDetails = false;
+            songs.sort((a, b) => (a.artist || "").localeCompare(b.artist || "") || (a.title || "").localeCompare(b.title || ""));
+            renderLibrary();
+            renderDetails(song);
+            $("#status").textContent = "Song details updated.";
+          } catch (error) {
+            console.error("Could not save song details.", error);
+            $("#status").textContent = "Couldn't save song details. Please try again.";
+          }
+        };
+        details.append(editor);
+      }
+
       const actions = element("div", "actions");
       const genius = element("a", null, "Find on Genius");
       genius.href = "https://genius.com/search?q=" + encodeURIComponent([song.artist, song.title].filter(Boolean).join(" "));
       genius.target = "_blank";
       genius.rel = "noopener";
       actions.append(genius);
+
+      if (!editingDetails) {
+        const edit = element("button", null, "Edit artist & cover");
+        edit.onclick = () => {
+          editingDetails = true;
+          renderDetails(song);
+        };
+        actions.append(edit);
+      }
 
       const remove = element("button", "remove", "Remove");
       remove.onclick = () => removeSong(song);
@@ -441,6 +537,7 @@
 
     function selectSong(id) {
       selectedId = id;
+      editingDetails = false;
       renderLibrary();
       renderDetails(songs.find((song) => song.id === id));
     }
