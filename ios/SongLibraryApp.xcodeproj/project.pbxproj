@@ -1,0 +1,243 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		A10000000000000000000001 /* SongLibraryApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000001 /* SongLibraryApp.swift */; };
+		A10000000000000000000002 /* SongLibraryWebView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000002 /* SongLibraryWebView.swift */; };
+		A10000000000000000000003 /* ShazamBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000003 /* ShazamBridge.swift */; };
+		A10000000000000000000004 /* index.html in Resources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000005 /* index.html */; };
+		A10000000000000000000005 /* jsmediatags.min.js in Resources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000006 /* jsmediatags.min.js */; };
+		A10000000000000000000006 /* manifest.webmanifest in Resources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000007 /* manifest.webmanifest */; };
+		A10000000000000000000007 /* song-app-icon-192.png in Resources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000008 /* song-app-icon-192.png */; };
+		A10000000000000000000008 /* song-app-icon-512.png in Resources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000009 /* song-app-icon-512.png */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		B10000000000000000000001 /* SongLibraryApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SongLibraryApp.swift; sourceTree = "<group>"; };
+		B10000000000000000000002 /* SongLibraryWebView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SongLibraryWebView.swift; sourceTree = "<group>"; };
+		B10000000000000000000003 /* ShazamBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShazamBridge.swift; sourceTree = "<group>"; };
+		B10000000000000000000004 /* MySongLibrary.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MySongLibrary.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B10000000000000000000005 /* index.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = index.html; sourceTree = "<group>"; };
+		B10000000000000000000006 /* jsmediatags.min.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = jsmediatags.min.js; sourceTree = "<group>"; };
+		B10000000000000000000007 /* manifest.webmanifest */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = manifest.webmanifest; sourceTree = "<group>"; };
+		B10000000000000000000008 /* song-app-icon-192.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = song-app-icon-192.png; sourceTree = "<group>"; };
+		B10000000000000000000009 /* song-app-icon-512.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = song-app-icon-512.png; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		C10000000000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		D10000000000000000000001 = {
+			isa = PBXGroup;
+			children = (
+				D10000000000000000000002 /* App */,
+				D10000000000000000000003 /* Website */,
+				D10000000000000000000004 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		D10000000000000000000002 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				B10000000000000000000001 /* SongLibraryApp.swift */,
+				B10000000000000000000002 /* SongLibraryWebView.swift */,
+				B10000000000000000000003 /* ShazamBridge.swift */,
+			);
+			path = SongLibrary;
+			sourceTree = "<group>";
+		};
+		D10000000000000000000003 /* Website */ = {
+			isa = PBXGroup;
+			children = (
+				B10000000000000000000005 /* index.html */,
+				B10000000000000000000006 /* jsmediatags.min.js */,
+				B10000000000000000000007 /* manifest.webmanifest */,
+				B10000000000000000000008 /* song-app-icon-192.png */,
+				B10000000000000000000009 /* song-app-icon-512.png */,
+			);
+			path = ..;
+			sourceTree = "<group>";
+		};
+		D10000000000000000000004 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				B10000000000000000000004 /* MySongLibrary.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		E10000000000000000000001 /* MySongLibrary */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F10000000000000000000002 /* Build configuration list for PBXNativeTarget "MySongLibrary" */;
+			buildPhases = (
+				C10000000000000000000002 /* Sources */,
+				C10000000000000000000001 /* Frameworks */,
+				C10000000000000000000003 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = MySongLibrary;
+			productName = MySongLibrary;
+			productReference = B10000000000000000000004 /* MySongLibrary.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		E10000000000000000000002 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					E10000000000000000000001 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+				};
+			};
+			buildConfigurationList = F10000000000000000000001 /* Build configuration list for PBXProject "SongLibraryApp" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = D10000000000000000000001;
+			productRefGroup = D10000000000000000000004 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				E10000000000000000000001 /* MySongLibrary */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		C10000000000000000000003 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10000000000000000000004 /* index.html in Resources */,
+				A10000000000000000000005 /* jsmediatags.min.js in Resources */,
+				A10000000000000000000006 /* manifest.webmanifest in Resources */,
+				A10000000000000000000007 /* song-app-icon-192.png in Resources */,
+				A10000000000000000000008 /* song-app-icon-512.png in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		C10000000000000000000002 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10000000000000000000001 /* SongLibraryApp.swift in Sources */,
+				A10000000000000000000002 /* SongLibraryWebView.swift in Sources */,
+				A10000000000000000000003 /* ShazamBridge.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		F10000000000000000000003 /* Debug project configuration */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		F10000000000000000000004 /* Release project configuration */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		F10000000000000000000005 /* Debug target configuration */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "My Song Library";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.mysonglibrary;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		F10000000000000000000006 /* Release target configuration */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "My Song Library";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.mysonglibrary;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		F10000000000000000000001 /* Build configuration list for PBXProject "SongLibraryApp" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F10000000000000000000003 /* Debug project configuration */,
+				F10000000000000000000004 /* Release project configuration */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F10000000000000000000002 /* Build configuration list for PBXNativeTarget "MySongLibrary" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F10000000000000000000005 /* Debug target configuration */,
+				F10000000000000000000006 /* Release target configuration */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = E10000000000000000000002 /* Project object */;
+}

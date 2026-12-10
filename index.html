@@ -562,7 +562,7 @@
       <div class="add-panel">
         <div class="add-copy">
           <strong>Add to your library</strong>
-          <span>Choose audio files from your device</span>
+          <span>Choose audio files from your device. In the iOS app, a short sample is checked with Shazam.</span>
         </div>
         <label class="add-button">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
@@ -651,6 +651,102 @@
       });
     }
 
+    async function createShazamSample(file) {
+      if (file.size > 25 * 1024 * 1024) {
+        return { status: "skipped", message: "This file is too large to identify automatically." };
+      }
+
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) {
+        return { status: "error", message: "Audio identification isn't supported in this browser." };
+      }
+
+      const context = new AudioContextClass();
+      try {
+        const decoded = await context.decodeAudioData(await file.arrayBuffer());
+        const sampleRate = 44100;
+        const duration = Math.min(decoded.duration, 10);
+        if (duration < 3) {
+          return { status: "skipped", message: "This audio is too short to identify." };
+        }
+
+        const sampleCount = Math.floor(duration * sampleRate);
+        const mono = new Float32Array(sampleCount);
+        const channels = Array.from({ length: decoded.numberOfChannels }, (_, index) =>
+          decoded.getChannelData(index)
+        );
+        for (let index = 0; index < sampleCount; index++) {
+          const sourcePosition = index * decoded.sampleRate / sampleRate;
+          const firstFrame = Math.floor(sourcePosition);
+          const secondFrame = Math.min(firstFrame + 1, decoded.length - 1);
+          const fraction = sourcePosition - firstFrame;
+          let sample = 0;
+          for (const channel of channels) {
+            sample += channel[firstFrame] * (1 - fraction) + channel[secondFrame] * fraction;
+          }
+          mono[index] = sample / channels.length;
+        }
+
+        const bytes = new Uint8Array(sampleCount * 2);
+        const pcmView = new DataView(bytes.buffer);
+        for (let index = 0; index < sampleCount; index++) {
+          const sample = Math.round(Math.max(-1, Math.min(1, mono[index])) * 32767);
+          pcmView.setInt16(index * 2, sample, true);
+        }
+        let binary = "";
+        for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+          binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+        }
+        return { status: "ready", pcmBase64: btoa(binary), sampleRate };
+      } catch (error) {
+        console.warn("Could not prepare audio for Shazam identification.", error);
+        return { status: "error", message: "This audio format couldn't be checked by Shazam." };
+      } finally {
+        await context.close();
+      }
+    }
+
+    async function identifyWithShazam(file) {
+      const handler = window.webkit?.messageHandlers?.shazamRecognition;
+      if (!handler) return { status: "unavailable" };
+
+      let sample;
+      try {
+        sample = await createShazamSample(file);
+      } catch (error) {
+        console.error("Could not prepare audio for Shazam identification.", error);
+        return { status: "error", message: "This audio couldn't be prepared for Shazam." };
+      }
+      if (sample.status !== "ready") return sample;
+
+      const requestId = crypto.randomUUID();
+      return new Promise((resolve) => {
+        const finish = (result) => {
+          clearTimeout(timeout);
+          window.removeEventListener("songlibrary-shazam-result", onResult);
+          resolve(result);
+        };
+        const onResult = (event) => {
+          if (event.detail?.id === requestId) finish(event.detail.result);
+        };
+        const timeout = setTimeout(() => {
+          finish({ status: "error", message: "Shazam identification timed out." });
+        }, 30000);
+
+        window.addEventListener("songlibrary-shazam-result", onResult);
+        try {
+          handler.postMessage({
+            id: requestId,
+            pcmBase64: sample.pcmBase64,
+            sampleRate: sample.sampleRate
+          });
+        } catch (error) {
+          console.error("Could not contact the iOS Shazam integration.", error);
+          finish({ status: "error", message: "The iOS Shazam integration couldn't be reached." });
+        }
+      });
+    }
+
     function pictureUrl(picture) {
       if (!picture || !picture.data) return null;
       const bytes = new Uint8Array(picture.data);
@@ -675,7 +771,7 @@
       return {
         ...record,
         audioUrl: URL.createObjectURL(record.file),
-        artUrl: record.picture ? URL.createObjectURL(record.picture) : null
+        artUrl: record.picture ? URL.createObjectURL(record.picture) : record.artworkUrl || null
       };
     }
 
@@ -867,12 +963,14 @@
 
       const artist = $("#artist-input").value.trim();
       const picture = cover || song.picture || null;
+      const artworkUrl = cover ? "" : song.artworkUrl || "";
       try {
-        await database("put", storedRecord(song, { artist, picture }));
-        if (song.artUrl) URL.revokeObjectURL(song.artUrl);
+        await database("put", storedRecord(song, { artist, picture, artworkUrl }));
+        if (song.artUrl && song.artUrl.startsWith("blob:")) URL.revokeObjectURL(song.artUrl);
         song.artist = artist;
         song.picture = picture;
-        song.artUrl = picture ? URL.createObjectURL(picture) : null;
+        song.artworkUrl = artworkUrl;
+        song.artUrl = picture ? URL.createObjectURL(picture) : artworkUrl || null;
         editingDetails = false;
         moreOpen = false;
         songs.sort((a, b) => (a.artist || "").localeCompare(b.artist || "") ||
@@ -916,7 +1014,7 @@
       audio.removeAttribute("src");
       audio.load();
       if (song.audioUrl) URL.revokeObjectURL(song.audioUrl);
-      if (song.artUrl) URL.revokeObjectURL(song.artUrl);
+      if (song.artUrl && song.artUrl.startsWith("blob:")) URL.revokeObjectURL(song.artUrl);
       songs = songs.filter((item) => item.id !== song.id);
       selectedId = null;
       resetShuffleQueue(null);
@@ -969,12 +1067,27 @@
 
     async function addFiles(files) {
       let added = 0;
+      let identified = 0;
+      let identificationIssues = 0;
+      const nativeShazamAvailable = Boolean(window.webkit?.messageHandlers?.shazamRecognition);
       for (const file of files) {
         if (songs.some((song) => song.name === file.name && song.size === file.size)) continue;
 
         $("#status").textContent = `Reading ${file.name}…`;
         const tags = await readTags(file);
         const guessed = guessName(file.name);
+        let identification = { status: "unavailable" };
+        if (nativeShazamAvailable) {
+          $("#status").textContent = `Checking ${file.name} with Shazam…`;
+          identification = await identifyWithShazam(file);
+          if (identification.status === "match") identified++;
+          else if (identification.status !== "noMatch") identificationIssues++;
+        }
+        const artworkUrl = identification.status === "match" &&
+          typeof identification.artworkUrl === "string" &&
+          identification.artworkUrl.startsWith("https://")
+          ? identification.artworkUrl
+          : "";
         const picture = tags.picture ? new Blob(
           [new Uint8Array(tags.picture.data)],
           { type: tags.picture.format || "image/jpeg" }
@@ -985,13 +1098,18 @@
           file,
           name: file.name,
           size: file.size,
-          title: tags.title || guessed.title,
-          artist: tags.artist || guessed.artist,
+          title: identification.status === "match" && identification.title
+            ? identification.title
+            : tags.title || guessed.title,
+          artist: identification.status === "match" && identification.artist
+            ? identification.artist
+            : tags.artist || guessed.artist,
           album: tags.album || "",
           year: tags.year || "",
           genre: tags.genre || "",
           lyrics: lyricsFrom(tags).trim(),
-          picture
+          picture: artworkUrl ? null : picture,
+          artworkUrl
         };
 
         await database("put", record);
@@ -1000,7 +1118,18 @@
       }
 
       songs.sort((a, b) => (a.artist || "").localeCompare(b.artist || "") || (a.title || "").localeCompare(b.title || ""));
-      $("#status").textContent = added ? `Added ${added} song${added === 1 ? "" : "s"}.` : "These songs are already in the library.";
+      if (!added) {
+        $("#status").textContent = "These songs are already in the library.";
+      } else {
+        const matchStatus = nativeShazamAvailable
+          ? identified
+            ? ` Shazam identified ${identified} song${identified === 1 ? "" : "s"}.`
+            : identificationIssues
+              ? " Shazam couldn't identify some files; their existing details were kept."
+              : " Shazam didn't find a match; existing details were kept."
+          : "";
+        $("#status").textContent = `Added ${added} song${added === 1 ? "" : "s"}.${matchStatus}`;
+      }
       renderLibrary();
       if (added) selectSong(songs[0].id);
     }
@@ -1094,12 +1223,14 @@
       }
     })();
 
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./service-worker.js").catch(() => {
-        $("#player-status").textContent = "Offline support couldn't be set up. Open this page online and try again.";
-      });
-    } else {
-      $("#player-status").textContent = "This browser doesn't support offline app installation.";
+    if (location.protocol !== "file:") {
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("./service-worker.js").catch(() => {
+          $("#player-status").textContent = "Offline support couldn't be set up. Open this page online and try again.";
+        });
+      } else {
+        $("#player-status").textContent = "This browser doesn't support offline app installation.";
+      }
     }
   </script>
 </body>
