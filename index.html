@@ -397,6 +397,34 @@
     .song:last-child { border-bottom: 0; }
     .song:hover { background: var(--surface-raised); }
     .song.selected { box-shadow: inset 3px 0 var(--accent); }
+    .song-main {
+      display: flex;
+      min-width: 0;
+      flex: 1;
+      align-items: center;
+      gap: 12px;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      text-align: left;
+    }
+    .delete-song {
+      display: grid;
+      width: 40px;
+      height: 40px;
+      flex: none;
+      place-items: center;
+      border: 0;
+      border-radius: 50%;
+      background: transparent;
+      color: var(--muted);
+    }
+    .delete-song:hover {
+      background: rgba(255,138,128,.1);
+      color: var(--danger);
+    }
+    .delete-song svg { width: 18px; height: 18px; }
     .art {
       display: grid;
       width: 48px;
@@ -927,9 +955,11 @@
       }
 
       visible.forEach((song) => {
-        const button = element("button", "song");
+        const row = element("div", "song");
+        row.classList.toggle("selected", song.id === selectedId);
+
+        const button = element("button", "song-main");
         button.type = "button";
-        button.classList.toggle("selected", song.id === selectedId);
         button.setAttribute("aria-label", `Play ${song.title || "Unknown title"} by ${song.artist || "Unknown artist"}`);
 
         if (song.artUrl) {
@@ -946,7 +976,16 @@
         info.append(element("div", "song-meta", [song.artist, song.album].filter(Boolean).join(" · ") || "Unknown artist"));
         button.append(info);
         button.onclick = () => selectSong(song.id);
-        library.append(button);
+        row.append(button);
+
+        const deleteButton = element("button", "delete-song");
+        deleteButton.type = "button";
+        deleteButton.setAttribute("aria-label", `Delete ${song.title || "this song"}`);
+        deleteButton.title = "Delete song";
+        deleteButton.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V3h8v3M19 6l-1 15H6L5 6M10 10v7M14 10v7"/></svg>';
+        deleteButton.onclick = () => removeSong(song);
+        row.append(deleteButton);
+        library.append(row);
       });
     }
 
@@ -1010,18 +1049,28 @@
         return;
       }
       const audio = $("#audio");
-      audio.pause();
-      audio.removeAttribute("src");
-      audio.load();
+      const wasSelected = selectedId === song.id;
       if (song.audioUrl) URL.revokeObjectURL(song.audioUrl);
       if (song.artUrl && song.artUrl.startsWith("blob:")) URL.revokeObjectURL(song.artUrl);
       songs = songs.filter((item) => item.id !== song.id);
-      selectedId = null;
-      resetShuffleQueue(null);
+      if (wasSelected) {
+        audio.pause();
+        audio.removeAttribute("src");
+        audio.load();
+        selectedId = songs[0]?.id || null;
+        if (selectedId) {
+          const nextSong = songs.find((item) => item.id === selectedId);
+          audio.src = nextSong.audioUrl;
+          audio.load();
+        }
+      }
+      resetShuffleQueue(selectedId);
       editingDetails = false;
       moreOpen = false;
+      lyricsOpen = false;
       renderLibrary();
       renderPlayer();
+      $("#status").textContent = `Removed "${song.title || "this song"}".`;
     }
 
     function selectSong(id, autoplay = false, preserveShuffleQueue = false) {
