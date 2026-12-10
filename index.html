@@ -212,6 +212,32 @@
     .playback-controls button:disabled { color: #5b655d; cursor: default; }
     .playback-controls svg { width: 24px; height: 24px; }
     .playback-controls .play-toggle svg { width: 28px; height: 28px; }
+    .playback-modes {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin: 0 0 14px;
+    }
+    .playback-modes button {
+      display: inline-flex;
+      min-height: 38px;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 650;
+    }
+    .playback-modes button[aria-pressed="true"] {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .playback-modes button:disabled { color: #5b655d; cursor: default; }
+    .playback-modes svg { width: 17px; height: 17px; }
     .player-extra { position: relative; }
     .more-toggle {
       padding: 8px 14px;
@@ -492,6 +518,17 @@
           </button>
         </div>
 
+        <div class="playback-modes" aria-label="Playback modes">
+          <button id="shuffle-toggle" type="button" aria-label="Shuffle off" aria-pressed="false" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5M4 7h2.5a5 5 0 0 1 4.1 2.1l2.8 3.8a5 5 0 0 0 4.1 2.1H21M16 16l5 5m0-5-5 5M4 17h2.5a5 5 0 0 0 2.8-.9"/></svg>
+            <span>Shuffle</span>
+          </button>
+          <button id="repeat-toggle" type="button" aria-label="Repeat: off" aria-pressed="false" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 2 4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></svg>
+            <span id="repeat-label">Repeat off</span>
+          </button>
+        </div>
+
         <div class="player-extra">
           <button id="more-toggle" class="more-toggle" type="button" aria-expanded="false" hidden>More options</button>
           <div id="more-menu" class="more-menu" hidden>
@@ -559,6 +596,10 @@
     let lyricsOpen = false;
     let moreOpen = false;
     let editingDetails = false;
+    let shuffleEnabled = false;
+    let repeatMode = "off";
+    let shuffleQueue = [];
+    let shuffleIndex = -1;
 
     function element(tag, className, text) {
       const node = document.createElement(tag);
@@ -661,6 +702,67 @@
         : '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
     }
 
+    function resetShuffleQueue(startId = selectedId) {
+      if (!shuffleEnabled) {
+        shuffleQueue = [];
+        shuffleIndex = -1;
+        return;
+      }
+
+      const remaining = songs.filter((song) => song.id !== startId).map((song) => song.id);
+      for (let index = remaining.length - 1; index > 0; index--) {
+        const randomIndex = Math.floor(Math.random() * (index + 1));
+        [remaining[index], remaining[randomIndex]] = [remaining[randomIndex], remaining[index]];
+      }
+      shuffleQueue = startId ? [startId, ...remaining] : remaining;
+      shuffleIndex = startId ? 0 : -1;
+    }
+
+    function nextTrackId() {
+      const index = songs.findIndex((song) => song.id === selectedId);
+      if (index < 0) return null;
+
+      if (shuffleEnabled) {
+        if (shuffleIndex < shuffleQueue.length - 1) return shuffleQueue[++shuffleIndex];
+        if (repeatMode !== "all") return null;
+        if (songs.length === 1) return selectedId;
+        resetShuffleQueue();
+        shuffleIndex = 1;
+        return shuffleQueue[1];
+      }
+
+      if (index < songs.length - 1) return songs[index + 1].id;
+      return repeatMode === "all" ? songs[0].id : null;
+    }
+
+    function hasNextTrack() {
+      if (shuffleEnabled) {
+        return shuffleIndex < shuffleQueue.length - 1 || repeatMode === "all";
+      }
+      const index = songs.findIndex((song) => song.id === selectedId);
+      return index >= 0 && (index < songs.length - 1 || repeatMode === "all");
+    }
+
+    function renderPlaybackModes() {
+      const shuffleButton = $("#shuffle-toggle");
+      shuffleButton.disabled = songs.length === 0;
+      shuffleButton.setAttribute("aria-pressed", String(shuffleEnabled));
+      shuffleButton.setAttribute("aria-label", `Shuffle ${shuffleEnabled ? "on" : "off"}`);
+
+      const repeatButton = $("#repeat-toggle");
+      repeatButton.disabled = songs.length === 0;
+      repeatButton.setAttribute("aria-pressed", String(repeatMode !== "off"));
+      repeatButton.setAttribute("aria-label", `Repeat: ${repeatMode}`);
+      $("#repeat-label").textContent = `Repeat ${repeatMode}`;
+      if (repeatMode === "one") {
+        repeatButton.querySelector("svg").innerHTML =
+          '<path d="m17 2 4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/><path d="M11 10h2v5"/><path d="M11 15h3"/>';
+      } else {
+        repeatButton.querySelector("svg").innerHTML =
+          '<path d="m17 2 4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/>';
+      }
+    }
+
     function reportPlaybackFailure(error) {
       if (error && error.name === "AbortError") return;
       console.error("Could not start playback.", error);
@@ -691,9 +793,10 @@
       $("#lyrics-input").hidden = !song || hasLyrics;
       $("#save-lyrics").hidden = !song || hasLyrics;
       $("#lyrics-input").value = song ? song.lyrics || "" : "";
-      $("#previous-track").disabled = !song || index <= 0;
-      $("#next-track").disabled = !song || index < 0 || index >= songs.length - 1;
+      $("#previous-track").disabled = !song || (shuffleEnabled ? shuffleIndex <= 0 : index <= 0);
+      $("#next-track").disabled = !song || !hasNextTrack();
       $("#play-toggle").disabled = !song;
+      renderPlaybackModes();
       $("#more-toggle").hidden = !song;
       $("#more-toggle").setAttribute("aria-expanded", String(moreOpen));
       $("#more-menu").hidden = !song || !moreOpen || editingDetails;
@@ -816,18 +919,20 @@
       if (song.artUrl) URL.revokeObjectURL(song.artUrl);
       songs = songs.filter((item) => item.id !== song.id);
       selectedId = null;
+      resetShuffleQueue(null);
       editingDetails = false;
       moreOpen = false;
       renderLibrary();
       renderPlayer();
     }
 
-    function selectSong(id, autoplay = false) {
+    function selectSong(id, autoplay = false, preserveShuffleQueue = false) {
       const song = songs.find((item) => item.id === id);
       if (!song) return;
       const audio = $("#audio");
       const changed = selectedId !== id;
       selectedId = id;
+      if (changed && !preserveShuffleQueue) resetShuffleQueue(id);
       lyricsOpen = false;
       moreOpen = false;
       editingDetails = false;
@@ -847,8 +952,19 @@
     function changeTrack(offset) {
       const index = songs.findIndex((song) => song.id === selectedId);
       if (index < 0) return;
-      const next = songs[index + offset];
-      if (next) selectSong(next.id, true);
+      if (offset > 0) {
+        const id = nextTrackId();
+        if (id) selectSong(id, true, shuffleEnabled);
+        return;
+      }
+
+      const id = shuffleEnabled
+        ? shuffleIndex > 0 ? shuffleQueue[shuffleIndex - 1] : null
+        : index > 0 ? songs[index - 1].id : null;
+      if (id) {
+        if (shuffleEnabled) shuffleIndex--;
+        selectSong(id, true, shuffleEnabled);
+      }
     }
 
     async function addFiles(files) {
@@ -905,11 +1021,25 @@
     });
     $("#previous-track").addEventListener("click", () => changeTrack(-1));
     $("#next-track").addEventListener("click", () => changeTrack(1));
+    $("#shuffle-toggle").addEventListener("click", () => {
+      shuffleEnabled = !shuffleEnabled;
+      resetShuffleQueue();
+      renderPlayer();
+    });
+    $("#repeat-toggle").addEventListener("click", () => {
+      repeatMode = repeatMode === "off" ? "all" : repeatMode === "all" ? "one" : "off";
+      renderPlayer();
+    });
     $("#audio").addEventListener("play", renderPlaybackState);
     $("#audio").addEventListener("pause", renderPlaybackState);
     $("#audio").addEventListener("ended", () => {
-      const index = songs.findIndex((song) => song.id === selectedId);
-      if (index >= 0 && index < songs.length - 1) selectSong(songs[index + 1].id, true);
+      if (repeatMode === "one") {
+        $("#audio").currentTime = 0;
+        $("#audio").play().catch(reportPlaybackFailure);
+        return;
+      }
+      const id = nextTrackId();
+      if (id) selectSong(id, true, shuffleEnabled);
       else renderPlaybackState();
     });
     $("#audio").addEventListener("error", () => {
