@@ -212,6 +212,60 @@
     .playback-controls button:disabled { color: #5b655d; cursor: default; }
     .playback-controls svg { width: 24px; height: 24px; }
     .playback-controls .play-toggle svg { width: 28px; height: 28px; }
+    .playback-timeline {
+      display: grid;
+      width: 100%;
+      gap: 7px;
+      margin: 2px 0 8px;
+    }
+    .timeline-times {
+      display: flex;
+      justify-content: space-between;
+      color: var(--muted);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+    }
+    .timeline-seek {
+      position: relative;
+      height: 18px;
+      touch-action: none;
+      cursor: pointer;
+    }
+    .timeline-track, .timeline-progress {
+      position: absolute;
+      top: 50%;
+      left: 0;
+      height: 4px;
+      border-radius: 999px;
+      transform: translateY(-50%);
+    }
+    .timeline-track {
+      right: 0;
+      background: #424743;
+    }
+    .timeline-progress {
+      width: var(--progress, 0%);
+      background: #fff;
+    }
+    .timeline-seek::after {
+      position: absolute;
+      top: 50%;
+      left: var(--progress, 0%);
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #fff;
+      content: "";
+      opacity: 0;
+      transform: translate(-50%, -50%) scale(.8);
+      transition: opacity .15s ease, transform .15s ease;
+    }
+    .timeline-seek:hover::after,
+    .timeline-seek:focus-visible::after,
+    .timeline-seek.is-seeking::after { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    .timeline-seek[aria-disabled="true"] { cursor: default; }
+    .timeline-seek[aria-disabled="true"] .timeline-progress { opacity: .45; }
     .playback-modes {
       display: flex;
       align-items: center;
@@ -525,6 +579,19 @@
           <h1 id="track-title" class="track-title">Your next favorite song</h1>
         </div>
 
+        <div class="playback-timeline">
+          <div class="timeline-seek" id="timeline-seek" role="slider" tabindex="0"
+               aria-label="Seek through track" aria-valuemin="0" aria-valuemax="0"
+               aria-valuenow="0" aria-valuetext="0:00 of 0:00" aria-disabled="true">
+            <div class="timeline-track" aria-hidden="true"></div>
+            <div class="timeline-progress" aria-hidden="true"></div>
+          </div>
+          <div class="timeline-times" aria-hidden="true">
+            <span id="elapsed-time">0:00</span>
+            <span id="total-time">0:00</span>
+          </div>
+        </div>
+
         <div class="lyrics-area">
           <button id="lyrics-toggle" class="lyrics-toggle" type="button" aria-expanded="false" hidden>Show lyrics</button>
           <div id="lyrics-panel" class="lyrics-panel" hidden>
@@ -628,6 +695,7 @@
     let repeatMode = "off";
     let shuffleQueue = [];
     let shuffleIndex = -1;
+    let timelineDragging = false;
 
     function element(tag, className, text) {
       const node = document.createElement(tag);
@@ -661,12 +729,71 @@
       });
     }
 
-    function guessName(fileName) {
-      const name = fileName.replace(/\.[^.]+$/, "").replace(/^\d+[ ._-]+/, "");
-      const separator = name.indexOf(" - ");
-      return separator < 0
-        ? { title: name, artist: "" }
-        : { artist: name.slice(0, separator).trim(), title: name.slice(separator + 3).trim() };
+    function cleanMediaTitle(value) {
+      return String(value || "")
+        .replace(/^\s*\d{1,3}[ ._-]+/, "")
+        .replace(/\.(?:mp3|m4a|aac|wav|aif|aiff|flac|ogg|opus|wma|mp4|m4v|mov|mkv|webm|avi)\s*$/i, "")
+        .replace(/\s*[\[(](?:official(?:\s+(?:music\s+)?)?\s*video|official\s+audio|lyrics?(?:\s+video)?|lyric\s+video|hd|4k|visuali[sz]er|audio(?:\s+only)?|mv|music\s+video)[^\])]*[\])]/gi, "")
+        .replace(/\s*[-|:]\s*(?:official(?:\s+(?:music\s+)?)?\s*video|official\s+audio|lyrics?(?:\s+video)?|lyric\s+video|hd|4k|visuali[sz]er|audio(?:\s+only)?|mv|music\s+video)\s*$/i, "")
+        .replace(/\s+/g, " ")
+        .replace(/^[\s._|:-]+|[\s._|:-]+$/g, "")
+        .trim();
+    }
+
+    function chooseArtistSide(left, right) {
+      const leftMarker = /^(?:the|dj|mc|lil|young|dr\.?|professor)\b/i.test(left);
+      const rightMarker = /^(?:the|dj|mc|lil|young|dr\.?|professor)\b/i.test(right);
+      if (leftMarker !== rightMarker) return leftMarker ? "left" : "right";
+      if (left.length < right.length * 0.7) return "left";
+      if (right.length < left.length * 0.7) return "right";
+      const leftWords = left.split(/\s+/).length;
+      const rightWords = right.split(/\s+/).length;
+      if (leftWords + 1 < rightWords) return "left";
+      if (rightWords + 1 < leftWords) return "right";
+      return "left";
+    }
+
+    function parseMediaTitle(value) {
+      const originalTitle = String(value || "");
+      let cleanSongTitle = cleanMediaTitle(originalTitle);
+      let extractedArtist = "";
+      let confidence = "low";
+
+      const featured = cleanSongTitle.match(/\s*[\[(]?\s*(?:feat(?:uring)?|ft)\.?\s+(.+?)\s*[\])]?\s*$/i);
+      if (featured) {
+        extractedArtist = cleanMediaTitle(featured[1]);
+        cleanSongTitle = cleanMediaTitle(cleanSongTitle.slice(0, featured.index));
+        confidence = "high";
+      } else {
+        const bySuffix = cleanSongTitle.match(/^(.+)\s+by\s+(.+)$/i);
+        if (bySuffix) {
+          cleanSongTitle = cleanMediaTitle(bySuffix[1]);
+          extractedArtist = cleanMediaTitle(bySuffix[2]);
+          confidence = "high";
+        } else {
+          const separator = cleanSongTitle.match(/\s*([:|])\s*|\s+[-–—]\s+/);
+          if (separator) {
+            const index = separator.index;
+            const left = cleanMediaTitle(cleanSongTitle.slice(0, index));
+            const right = cleanMediaTitle(cleanSongTitle.slice(index + separator[0].length));
+            if (left && right && !/^\d+$/.test(left)) {
+              const compactLabelSeparator = /[:|]/.test(separator[0]) && !/\s/.test(separator[0]);
+              const artistSide = compactLabelSeparator ? "left" : chooseArtistSide(left, right);
+              extractedArtist = artistSide === "left" ? left : right;
+              cleanSongTitle = artistSide === "left" ? right : left;
+              confidence = "medium";
+            }
+          }
+        }
+      }
+
+      return {
+        originalTitle,
+        extractedArtist,
+        cleanSongTitle,
+        confidence,
+        isInferred: false
+      };
     }
 
     function readTags(file) {
@@ -817,6 +944,43 @@
       else $("#library-tab").removeAttribute("aria-current");
     }
 
+    function formatTime(seconds) {
+      if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
+      const wholeSeconds = Math.floor(seconds);
+      const minutes = Math.floor(wholeSeconds / 60);
+      const remainder = String(wholeSeconds % 60).padStart(2, "0");
+      if (minutes < 60) return `${minutes}:${remainder}`;
+      return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}:${remainder}`;
+    }
+
+    function renderTimeline(time = $("#audio").currentTime) {
+      const audio = $("#audio");
+      const seek = $("#timeline-seek");
+      const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
+      const currentTime = Number.isFinite(time) ? Math.min(Math.max(time, 0), duration) : 0;
+      const progress = duration > 0 ? currentTime / duration * 100 : 0;
+      const elapsedText = formatTime(currentTime);
+      const durationText = formatTime(duration);
+      seek.style.setProperty("--progress", `${progress}%`);
+      seek.setAttribute("aria-valuemax", String(Math.floor(duration)));
+      seek.setAttribute("aria-valuenow", String(Math.floor(currentTime)));
+      seek.setAttribute("aria-valuetext", `${elapsedText} of ${durationText}`);
+      seek.setAttribute("aria-disabled", String(duration <= 0));
+      $("#elapsed-time").textContent = elapsedText;
+      $("#total-time").textContent = durationText;
+    }
+
+    function seekFromPointer(event) {
+      const audio = $("#audio");
+      const seek = $("#timeline-seek");
+      if (!Number.isFinite(audio.duration) || audio.duration <= 0) return;
+      const bounds = seek.getBoundingClientRect();
+      const ratio = Math.min(1, Math.max(0, (event.clientX - bounds.left) / bounds.width));
+      const time = ratio * audio.duration;
+      audio.currentTime = time;
+      renderTimeline(time);
+    }
+
     function renderPlaybackState() {
       const button = $("#play-toggle");
       const playing = !$("#audio").paused;
@@ -926,6 +1090,7 @@
       $("#more-menu").hidden = !song || !moreOpen || editingDetails;
       $("#edit-form").hidden = !song || !editingDetails;
       $("#player-status").textContent = "";
+      renderTimeline();
       if (song) {
         $("#genius-link").href = "https://genius.com/search?q=" +
           encodeURIComponent([song.artist, song.title].filter(Boolean).join(" "));
@@ -1124,7 +1289,8 @@
 
         $("#status").textContent = `Reading ${file.name}…`;
         const tags = await readTags(file);
-        const guessed = guessName(file.name);
+        const guessed = parseMediaTitle(file.name);
+        const taggedTitle = tags.title ? parseMediaTitle(tags.title) : null;
         let identification = { status: "unavailable" };
         if (nativeShazamAvailable) {
           $("#status").textContent = `Checking ${file.name} with Shazam…`;
@@ -1141,6 +1307,9 @@
           [new Uint8Array(tags.picture.data)],
           { type: tags.picture.format || "image/jpeg" }
         ) : null;
+        const identifiedTitle = identification.status === "match" && identification.title
+          ? parseMediaTitle(identification.title)
+          : null;
 
         const record = {
           id: crypto.randomUUID(),
@@ -1148,11 +1317,12 @@
           name: file.name,
           size: file.size,
           title: identification.status === "match" && identification.title
-            ? identification.title
-            : tags.title || guessed.title,
+            ? identifiedTitle.cleanSongTitle
+            : taggedTitle ? taggedTitle.cleanSongTitle : guessed.cleanSongTitle,
           artist: identification.status === "match" && identification.artist
             ? identification.artist
-            : tags.artist || guessed.artist,
+            : tags.artist || identifiedTitle?.extractedArtist ||
+              taggedTitle?.extractedArtist || guessed.extractedArtist,
           album: tags.album || "",
           year: tags.year || "",
           genre: tags.genre || "",
@@ -1207,6 +1377,42 @@
     $("#repeat-toggle").addEventListener("click", () => {
       repeatMode = repeatMode === "off" ? "all" : repeatMode === "all" ? "one" : "off";
       renderPlayer();
+    });
+    $("#timeline-seek").addEventListener("pointerdown", (event) => {
+      if ($("#timeline-seek").getAttribute("aria-disabled") === "true") return;
+      timelineDragging = true;
+      $("#timeline-seek").classList.add("is-seeking");
+      $("#timeline-seek").setPointerCapture(event.pointerId);
+      seekFromPointer(event);
+    });
+    $("#timeline-seek").addEventListener("pointermove", (event) => {
+      if (timelineDragging) seekFromPointer(event);
+    });
+    const finishTimelineDrag = () => {
+      timelineDragging = false;
+      $("#timeline-seek").classList.remove("is-seeking");
+    };
+    $("#timeline-seek").addEventListener("pointerup", finishTimelineDrag);
+    $("#timeline-seek").addEventListener("pointercancel", finishTimelineDrag);
+    $("#timeline-seek").addEventListener("keydown", (event) => {
+      const audio = $("#audio");
+      if (!Number.isFinite(audio.duration) || audio.duration <= 0) return;
+      let time = audio.currentTime;
+      if (event.key === "ArrowRight" || event.key === "ArrowUp") time += 5;
+      else if (event.key === "ArrowLeft" || event.key === "ArrowDown") time -= 5;
+      else if (event.key === "PageUp") time += 10;
+      else if (event.key === "PageDown") time -= 10;
+      else if (event.key === "Home") time = 0;
+      else if (event.key === "End") time = audio.duration;
+      else return;
+      event.preventDefault();
+      audio.currentTime = Math.min(audio.duration, Math.max(0, time));
+      renderTimeline(audio.currentTime);
+    });
+    ["durationchange", "loadedmetadata", "timeupdate", "seeking", "seeked"].forEach((eventName) => {
+      $("#audio").addEventListener(eventName, () => {
+        if (!timelineDragging) renderTimeline();
+      });
     });
     $("#audio").addEventListener("play", renderPlaybackState);
     $("#audio").addEventListener("pause", renderPlaybackState);
