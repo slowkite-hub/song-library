@@ -522,8 +522,7 @@
       margin: 0 auto;
       padding: 10px 24px calc(10px + env(safe-area-inset-bottom));
       border-top: 1px solid rgba(255,255,255,.06);
-      background: rgba(16,20,17,.92);
-      backdrop-filter: blur(18px);
+      background: var(--bg);
     }
     .nav-tab {
       display: flex;
@@ -537,6 +536,7 @@
       background: transparent;
       color: var(--muted);
       font-weight: 700;
+      box-shadow: none;
     }
     .nav-tab svg { width: 20px; height: 20px; }
     .nav-tab[aria-current="page"] {
@@ -677,7 +677,7 @@
       <div id="library"></div>
     </section>
 
-    <nav class="bottom-nav" aria-label="Main navigation">
+    <nav class="bottom-nav" aria-label="Main navigation" hidden>
       <button id="player-tab" class="nav-tab" type="button" aria-current="page">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
         Player
@@ -950,7 +950,20 @@
       else $("#player-tab").removeAttribute("aria-current");
       if (view === "library") $("#library-tab").setAttribute("aria-current", "page");
       else $("#library-tab").removeAttribute("aria-current");
+      updateBottomNavVisibility();
     }
+
+    function updateBottomNavVisibility() {
+      const atPageBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1;
+      $(".bottom-nav").hidden = !atPageBottom;
+    }
+
+    window.addEventListener("scroll", updateBottomNavVisibility, { passive: true });
+    window.addEventListener("resize", updateBottomNavVisibility);
+    if ("ResizeObserver" in window) {
+      new ResizeObserver(updateBottomNavVisibility).observe($(".app-shell"));
+    }
+    updateBottomNavVisibility();
 
     function formatTime(seconds) {
       if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
