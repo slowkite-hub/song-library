@@ -1,4 +1,4 @@
-const CACHE_NAME = "simple-song-library-v6";
+const CACHE_NAME = "simple-song-library-v7";
 const APP_URL = new URL("./index.html", self.location).href;
 const APP_FILES = [
   APP_URL,

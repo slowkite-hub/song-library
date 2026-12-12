@@ -1,0 +1,10 @@
+{
+  "name": "song-library-recognition",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js"
+  }
+}

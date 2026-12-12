@@ -64,7 +64,7 @@ final class ShazamBridge: NSObject, WKScriptMessageHandler {
                 guard let item = match.mediaItems.first else {
                     return ["status": "noMatch"]
                 }
-                var result: [String: Any] = ["status": "match"]
+                var result: [String: Any] = ["status": "match", "provider": "ShazamKit"]
                 if let title = item.title { result["title"] = title }
                 if let artist = item.artist { result["artist"] = artist }
                 if let artworkURL = item.artworkURL { result["artworkUrl"] = artworkURL.absoluteString }
