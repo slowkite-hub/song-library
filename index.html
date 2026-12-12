@@ -625,17 +625,24 @@
         </div>
 
         <div class="player-extra">
+          <button id="identify-song" class="more-toggle" type="button" disabled>Identify song</button>
           <button id="more-toggle" class="more-toggle" type="button" aria-expanded="false" hidden>More options</button>
           <div id="more-menu" class="more-menu" hidden>
-            <button id="edit-details" type="button">Edit artist &amp; cover</button>
+            <button id="edit-details" type="button">Edit song details</button>
             <a id="genius-link" target="_blank" rel="noopener">Find on Genius</a>
             <button id="remove-song" class="remove" type="button">Remove song</button>
           </div>
         </div>
 
         <form id="edit-form" class="edit-form" hidden>
+          <label>Song name
+            <input id="title-input" type="text" autocomplete="off">
+          </label>
           <label>Artist
             <input id="artist-input" type="text" autocomplete="off">
+          </label>
+          <label>Album
+            <input id="album-input" type="text" autocomplete="off">
           </label>
           <label>Replace cover image
             <input id="cover-input" type="file" accept="image/*">
@@ -691,6 +698,7 @@
     let lyricsOpen = false;
     let moreOpen = false;
     let editingDetails = false;
+    let identifyingSong = false;
     let shuffleEnabled = false;
     let repeatMode = "off";
     let shuffleQueue = [];
@@ -1085,6 +1093,10 @@
       $("#next-track").disabled = !song || !hasNextTrack();
       $("#play-toggle").disabled = !song;
       renderPlaybackModes();
+      const identifyButton = $("#identify-song");
+      identifyButton.hidden = !song;
+      identifyButton.disabled = !song || identifyingSong;
+      identifyButton.textContent = identifyingSong ? "Identifying…" : "Identify song";
       $("#more-toggle").hidden = !song;
       $("#more-toggle").setAttribute("aria-expanded", String(moreOpen));
       $("#more-menu").hidden = !song || !moreOpen || editingDetails;
@@ -1165,13 +1177,17 @@
         return;
       }
 
+      const title = $("#title-input").value.trim();
       const artist = $("#artist-input").value.trim();
+      const album = $("#album-input").value.trim();
       const picture = cover || song.picture || null;
       const artworkUrl = cover ? "" : song.artworkUrl || "";
       try {
-        await database("put", storedRecord(song, { artist, picture, artworkUrl }));
+        await database("put", storedRecord(song, { title, artist, album, picture, artworkUrl }));
         if (song.artUrl && song.artUrl.startsWith("blob:")) URL.revokeObjectURL(song.artUrl);
+        song.title = title;
         song.artist = artist;
+        song.album = album;
         song.picture = picture;
         song.artworkUrl = artworkUrl;
         song.artUrl = picture ? URL.createObjectURL(picture) : artworkUrl || null;
@@ -1185,6 +1201,63 @@
       } catch (error) {
         console.error("Could not save song details.", error);
         $("#player-status").textContent = "Couldn't save song details. Please try again.";
+      }
+    }
+
+    async function identifySelectedSong() {
+      const song = songs.find((item) => item.id === selectedId);
+      if (!song || identifyingSong) return;
+      if (!window.webkit?.messageHandlers?.shazamRecognition) {
+        $("#player-status").textContent = "Shazam identification is only available in the iOS app.";
+        return;
+      }
+
+      identifyingSong = true;
+      const identifyButton = $("#identify-song");
+      identifyButton.disabled = true;
+      identifyButton.textContent = "Identifying…";
+      $("#player-status").textContent = "Checking this song with Shazam…";
+      let statusMessage;
+      try {
+        const identification = await identifyWithShazam(song.file);
+        if (identification.status === "match") {
+          const title = identification.title
+            ? parseMediaTitle(identification.title).cleanSongTitle
+            : song.title;
+          const artist = identification.artist || song.artist;
+          const newArtworkUrl = typeof identification.artworkUrl === "string" &&
+            identification.artworkUrl.startsWith("https://")
+            ? identification.artworkUrl
+            : "";
+          const artworkUrl = newArtworkUrl || song.artworkUrl || "";
+          const picture = newArtworkUrl ? null : song.picture || null;
+          await database("put", storedRecord(song, { title, artist, picture, artworkUrl }));
+          if (newArtworkUrl && song.artUrl && song.artUrl.startsWith("blob:")) {
+            URL.revokeObjectURL(song.artUrl);
+          }
+          song.title = title;
+          song.artist = artist;
+          song.picture = picture;
+          song.artworkUrl = artworkUrl;
+          if (newArtworkUrl) song.artUrl = newArtworkUrl;
+          songs.sort((a, b) => (a.artist || "").localeCompare(b.artist || "") ||
+            (a.title || "").localeCompare(b.title || ""));
+          renderLibrary();
+          if (selectedId === song.id) renderPlayer();
+          statusMessage = "Shazam identified and updated this song.";
+        } else if (identification.status === "noMatch") {
+          statusMessage = "Shazam couldn't identify this song.";
+        } else {
+          statusMessage = identification.message || "Shazam couldn't identify this song.";
+        }
+      } catch (error) {
+        console.error("Could not identify or update this song with Shazam.", error);
+        statusMessage = "Couldn't identify or update this song. Please try again.";
+      } finally {
+        identifyingSong = false;
+        identifyButton.disabled = !songs.some((item) => item.id === selectedId);
+        identifyButton.textContent = "Identify song";
+        if (selectedId === song.id) $("#player-status").textContent = statusMessage;
       }
     }
 
@@ -1436,6 +1509,7 @@
       renderPlayer();
     });
     $("#save-lyrics").addEventListener("click", saveLyrics);
+    $("#identify-song").addEventListener("click", identifySelectedSong);
     $("#more-toggle").addEventListener("click", () => {
       moreOpen = !moreOpen;
       renderPlayer();
@@ -1444,7 +1518,9 @@
       moreOpen = false;
       editingDetails = true;
       const song = songs.find((item) => item.id === selectedId);
+      $("#title-input").value = song ? song.title || "" : "";
       $("#artist-input").value = song ? song.artist || "" : "";
+      $("#album-input").value = song ? song.album || "" : "";
       $("#cover-input").value = "";
       renderPlayer();
     });
