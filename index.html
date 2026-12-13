@@ -981,10 +981,25 @@
           signal: controller.signal
         });
         let result;
+        const responseText = await response.text();
+        const contentType = response.headers.get("content-type") || "";
+        if (!contentType.toLowerCase().includes("application/json")) {
+          console.error("The recognition server returned non-JSON content.", {
+            status: response.status,
+            contentType,
+            responseText: responseText.slice(0, 500)
+          });
+          return {
+            status: "error",
+            message: response.status === 404
+              ? "Recognition isn't available on this URL. Start the Node server and open http://127.0.0.1:3000."
+              : "The recognition server returned an invalid response. Start the Node server and try again."
+          };
+        }
         try {
-          result = await response.json();
+          result = JSON.parse(responseText);
         } catch (error) {
-          console.error("The recognition server returned an invalid response.", error);
+          console.error("The recognition server returned invalid JSON.", error);
           return { status: "error", message: "The recognition server returned an invalid response." };
         }
         if (!response.ok) {
@@ -1354,17 +1369,21 @@
       try {
         const identification = await identifyAudioFile(song.file);
         if (identification.status === "match") {
-          const title = identification.title
-            ? parseMediaTitle(identification.title).cleanSongTitle
-            : song.title;
-          const artist = identification.artist || song.artist;
-          const album = identification.album || song.album;
+          const title = typeof identification.title === "string"
+            ? identification.title.trim()
+            : "";
+          const artist = typeof identification.artist === "string"
+            ? identification.artist.trim()
+            : "";
+          const album = typeof identification.album === "string"
+            ? identification.album.trim()
+            : "";
           const newArtworkUrl = typeof identification.artworkUrl === "string" &&
             identification.artworkUrl.startsWith("https://")
             ? identification.artworkUrl
             : "";
-          const artworkUrl = newArtworkUrl || song.artworkUrl || "";
-          const picture = newArtworkUrl ? null : song.picture || null;
+          const artworkUrl = newArtworkUrl;
+          const picture = null;
           const updates = {
             title,
             artist,
@@ -1531,7 +1550,7 @@
           { type: tags.picture.format || "image/jpeg" }
         ) : null;
         const identifiedTitle = identification.status === "match" && identification.title
-          ? parseMediaTitle(identification.title)
+          ? identification.title.trim()
           : null;
 
         const record = {
@@ -1540,7 +1559,7 @@
           name: file.name,
           size: file.size,
           title: identification.status === "match" && identification.title
-            ? identifiedTitle.cleanSongTitle
+            ? identifiedTitle
             : taggedTitle ? taggedTitle.cleanSongTitle : guessed.cleanSongTitle,
           artist: identification.status === "match" && identification.artist
             ? identification.artist

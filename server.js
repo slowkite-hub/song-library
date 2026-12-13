@@ -85,6 +85,41 @@ function getProviderError(payload) {
   return "The recognition provider rejected the request.";
 }
 
+function getAudDAlbum(result) {
+  if (result.apple_music && typeof result.apple_music.albumName === "string") {
+    return result.apple_music.albumName;
+  }
+  if (typeof result.album === "string") return result.album;
+  if (result.spotify && result.spotify.album && typeof result.spotify.album.name === "string") {
+    return result.spotify.album.name;
+  }
+  if (result.deezer && result.deezer.album && typeof result.deezer.album.title === "string") {
+    return result.deezer.album.title;
+  }
+  return "";
+}
+
+function getAudDArtwork(result) {
+  const appleMusicUrl = result.apple_music?.artwork?.url;
+  if (typeof appleMusicUrl === "string" && appleMusicUrl.startsWith("https://")) {
+    return appleMusicUrl.replace("{w}", "600").replace("{h}", "600");
+  }
+
+  const spotifyImages = result.spotify?.album?.images;
+  if (Array.isArray(spotifyImages)) {
+    const image = spotifyImages.find((item) => item && typeof item.url === "string" && item.url.startsWith("https://"));
+    if (image) return image.url;
+  }
+
+  const deezerUrl = result.deezer?.album?.cover_xl ||
+    result.deezer?.album?.cover_big ||
+    result.deezer?.album?.cover_medium;
+  if (typeof deezerUrl === "string" && deezerUrl.startsWith("https://")) {
+    return deezerUrl;
+  }
+  return "";
+}
+
 async function recognize(request, response) {
   const apiToken = process.env.AUDD_API_TOKEN;
   if (!apiToken) {
@@ -149,12 +184,7 @@ async function recognize(request, response) {
       return;
     }
 
-    const rawArtworkUrl = result.apple_music && result.apple_music.artwork
-      ? result.apple_music.artwork.url
-      : "";
-    const artworkUrl = typeof rawArtworkUrl === "string" && rawArtworkUrl.startsWith("https://")
-      ? rawArtworkUrl.replace("{w}", "300").replace("{h}", "300")
-      : "";
+    const artworkUrl = getAudDArtwork(result);
     const confidence = Number.isFinite(result.confidence)
       ? result.confidence
       : Number.isFinite(result.score) ? result.score : null;
@@ -164,9 +194,7 @@ async function recognize(request, response) {
       provider: "AudD",
       title: typeof result.title === "string" ? result.title : "",
       artist: typeof result.artist === "string" ? result.artist : "",
-      album: result.apple_music && typeof result.apple_music.albumName === "string"
-        ? result.apple_music.albumName
-        : typeof result.album === "string" ? result.album : "",
+      album: getAudDAlbum(result),
       confidence,
       artworkUrl,
       songLink: typeof result.song_link === "string" ? result.song_link : ""
@@ -219,4 +247,7 @@ const server = http.createServer((request, response) => {
 server.requestTimeout = 30000;
 server.listen(PORT, HOST, () => {
   console.log(`Song Library is available at http://${HOST}:${PORT}`);
+  if (!process.env.AUDD_API_TOKEN) {
+    console.warn("Recognition is not configured. Set AUDD_API_TOKEN before using Identify song.");
+  }
 });
