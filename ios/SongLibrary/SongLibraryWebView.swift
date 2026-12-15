@@ -9,6 +9,7 @@ struct SongLibraryWebView: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         let contentController = WKUserContentController()
         contentController.add(context.coordinator.bridge, name: "shazamRecognition")
+        contentController.add(context.coordinator.bridge, name: "nowPlaying")
 
         let configuration = WKWebViewConfiguration()
         configuration.userContentController = contentController

@@ -38,4 +38,6 @@ If AudD finds a match, the app saves the title, artist, album, and artwork (when
 
 Open `ios/SongLibraryApp.xcodeproj` in Xcode on a Mac. Set a unique bundle identifier and select your Apple Developer team. In Certificates, Identifiers & Profiles, enable the ShazamKit service for that App ID before running on a device.
 
+When a song plays in the iOS app, its title, artist, album, artwork, and playback position are published to the Lock Screen and Control Center.
+
 The iOS app identifies up to 10 seconds of audio when songs are added or when you press **Identify song** in the player. Recognition is skipped for files over 25 MB or shorter than 3 seconds. Matches update title, artist, and artwork where ShazamKit provides them; ShazamKit does not return album or confidence metadata, so existing album details remain unchanged. If there is no match, existing details remain unchanged.

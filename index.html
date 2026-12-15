@@ -845,6 +845,7 @@
     let shuffleQueue = [];
     let shuffleIndex = -1;
     let timelineDragging = false;
+    let lastNowPlayingSignature = "";
 
     function element(tag, className, text) {
       const node = document.createElement(tag);
@@ -1293,6 +1294,75 @@
       button.innerHTML = playing
         ? '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>'
         : '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
+      publishNowPlaying();
+    }
+
+    function artworkDataFromImage(image) {
+      if (!image.complete || !image.naturalWidth || !image.naturalHeight) return null;
+      const scale = Math.min(1, 600 / Math.max(image.naturalWidth, image.naturalHeight));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      const context = canvas.getContext("2d");
+      if (!context) return null;
+      context.fillStyle = "#fff";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      return canvas.toDataURL("image/jpeg", 0.84).split(",", 2)[1] || null;
+    }
+
+    function publishNowPlaying(forceArtwork = false) {
+      const handler = window.webkit?.messageHandlers?.nowPlaying;
+      if (!handler) return;
+
+      const song = songs.find((item) => item.id === selectedId);
+      if (!song) {
+        lastNowPlayingSignature = "";
+        try {
+          handler.postMessage({ clear: true });
+        } catch (error) {
+          console.error("Could not clear iOS Now Playing metadata.", error);
+        }
+        return;
+      }
+
+      const audio = $("#audio");
+      const signature = JSON.stringify([song.id, song.title, song.artist, song.album, song.artUrl]);
+      const artworkChanged = forceArtwork || signature !== lastNowPlayingSignature;
+      const message = {
+        trackId: song.id,
+        title: song.title || "Unknown title",
+        artist: song.artist || "Unknown artist",
+        album: song.album || "",
+        duration: Number.isFinite(audio.duration) ? audio.duration : 0,
+        elapsedTime: Number.isFinite(audio.currentTime) ? audio.currentTime : 0,
+        isPlaying: !audio.paused,
+        artworkChanged
+      };
+
+      if (artworkChanged) {
+        message.artworkBase64 = null;
+        message.artworkURL = typeof song.artUrl === "string" && song.artUrl.startsWith("https://")
+          ? song.artUrl
+          : typeof song.artworkUrl === "string" && song.artworkUrl.startsWith("https://")
+            ? song.artworkUrl
+            : null;
+        const cover = $("#cover-image");
+        if (!cover.hidden && cover.dataset.themeSource === song.artUrl) {
+          try {
+            message.artworkBase64 = artworkDataFromImage(cover);
+          } catch (error) {
+            console.warn("Could not prepare cover artwork for the iOS Lock Screen.", error);
+          }
+        }
+      }
+
+      try {
+        handler.postMessage(message);
+        if (artworkChanged) lastNowPlayingSignature = signature;
+      } catch (error) {
+        console.error("Could not publish song details to iOS Now Playing.", error);
+      }
     }
 
     function resetShuffleQueue(startId = selectedId) {
@@ -1441,7 +1511,10 @@
       if (cover.dataset.themeSource === source) return;
       cover.dataset.themeSource = source;
       cover.dataset.corsRetry = "false";
-      cover.onload = () => applyCoverTheme(cover);
+      cover.onload = () => {
+        applyCoverTheme(cover);
+        publishNowPlaying(true);
+      };
       cover.onerror = () => {
         if (cover.crossOrigin === "anonymous" && cover.dataset.corsRetry !== "true") {
           cover.dataset.corsRetry = "true";
@@ -2040,6 +2113,9 @@
       $("#audio").addEventListener(eventName, () => {
         if (!timelineDragging) renderTimeline();
       });
+    });
+    ["durationchange", "loadedmetadata", "seeked"].forEach((eventName) => {
+      $("#audio").addEventListener(eventName, publishNowPlaying);
     });
     $("#audio").addEventListener("play", renderPlaybackState);
     $("#audio").addEventListener("pause", renderPlaybackState);
