@@ -1,5 +1,5 @@
 {
-  "name": "song-library-recognition",
+  "name": "song-library",
   "private": true,
   "engines": {
     "node": ">=20"

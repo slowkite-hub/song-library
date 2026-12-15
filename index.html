@@ -297,19 +297,6 @@
     .playback-modes button:disabled { color: #5b655d; cursor: default; }
     .playback-modes svg { width: 17px; height: 17px; }
     .player-extra { position: relative; }
-    .recognition-result {
-      display: grid;
-      width: 100%;
-      gap: 4px;
-      margin-top: 12px;
-      padding: 12px 14px;
-      border: 1px solid var(--line);
-      border-radius: 14px;
-      background: var(--surface);
-      text-align: left;
-    }
-    .recognition-result strong { color: var(--text); }
-    .recognition-result span { color: var(--muted); font-size: 13px; }
     .more-toggle {
       padding: 8px 14px;
       border: 1px solid var(--line);
@@ -741,7 +728,7 @@
         </div>
 
         <div class="player-extra">
-          <button id="identify-song" class="more-toggle" type="button" disabled>Identify song</button>
+          <button id="find-lyrics" class="more-toggle" type="button" disabled>Find lyrics</button>
           <button id="more-toggle" class="more-toggle" type="button" aria-expanded="false" hidden>More options</button>
           <div id="more-menu" class="more-menu" hidden>
             <button id="edit-details" type="button">Edit song details</button>
@@ -749,13 +736,6 @@
             <button id="remove-song" class="remove" type="button">Remove song</button>
           </div>
         </div>
-        <div id="recognition-result" class="recognition-result" role="status" aria-live="polite" hidden>
-          <strong id="recognition-title"></strong>
-          <span id="recognition-artist"></span>
-          <span id="recognition-album"></span>
-          <span id="recognition-confidence"></span>
-        </div>
-
         <form id="edit-form" class="edit-form" hidden>
           <label>Song name
             <input id="title-input" type="text" autocomplete="off">
@@ -804,7 +784,7 @@
       <div class="add-panel">
         <div class="add-copy">
           <strong>Add to your library</strong>
-          <span>Choose audio files from your device. In the iOS app, a short sample is checked with Shazam.</span>
+          <span>Choose audio files from your device to add them to the library.</span>
         </div>
         <label class="add-button">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
@@ -840,13 +820,11 @@
     let lyricsOpen = false;
     let moreOpen = false;
     let editingDetails = false;
-    let identifyingSong = false;
     let shuffleEnabled = false;
     let repeatMode = "off";
     let shuffleQueue = [];
     let shuffleIndex = -1;
     let timelineDragging = false;
-    let identifyingSongId = null;
     let lastNowPlayingSignature = "";
 
     function element(tag, className, text) {
@@ -1014,205 +992,6 @@
       });
     }
 
-    async function createAudioSample(file) {
-      if (!file.size) return { status: "error", message: "The selected audio file is empty." };
-      if (file.size > 25 * 1024 * 1024) {
-        return { status: "error", message: "Audio files must be 25 MB or smaller to identify." };
-      }
-      if (!/\.(?:mp3|m4a|aac|wav|aif|aiff|flac|ogg|opus)$/i.test(file.name)) {
-        return { status: "error", message: "Unsupported audio format. Choose MP3, M4A, AAC, WAV, AIFF, FLAC, OGG, or Opus." };
-      }
-      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-      if (!AudioContextClass) {
-        return { status: "error", message: "Audio identification isn't supported in this browser." };
-      }
-
-      const context = new AudioContextClass();
-      try {
-        const decoded = await context.decodeAudioData(await file.arrayBuffer());
-        const sampleRate = 44100;
-        const duration = Math.min(decoded.duration, 10);
-        if (duration < 3) {
-          return { status: "error", message: "Audio must be at least 3 seconds long to identify." };
-        }
-
-        const sampleCount = Math.floor(duration * sampleRate);
-        const mono = new Float32Array(sampleCount);
-        const channels = Array.from({ length: decoded.numberOfChannels }, (_, index) =>
-          decoded.getChannelData(index)
-        );
-        for (let index = 0; index < sampleCount; index++) {
-          const sourcePosition = index * decoded.sampleRate / sampleRate;
-          const firstFrame = Math.floor(sourcePosition);
-          const secondFrame = Math.min(firstFrame + 1, decoded.length - 1);
-          const fraction = sourcePosition - firstFrame;
-          let sample = 0;
-          for (const channel of channels) {
-            sample += channel[firstFrame] * (1 - fraction) + channel[secondFrame] * fraction;
-          }
-          mono[index] = sample / channels.length;
-        }
-
-        return { status: "ready", mono, sampleRate };
-      } catch (error) {
-        console.warn("Could not decode audio for song identification.", error);
-        return { status: "error", message: "This audio format couldn't be decoded by the browser. Try a common MP3, M4A, WAV, or AAC file." };
-      } finally {
-        await context.close();
-      }
-    }
-
-    function encodeWaveSample(samples, sampleRate) {
-      const buffer = new ArrayBuffer(44 + samples.length * 2);
-      const view = new DataView(buffer);
-      const writeText = (offset, text) => {
-        for (let index = 0; index < text.length; index++) {
-          view.setUint8(offset + index, text.charCodeAt(index));
-        }
-      };
-      writeText(0, "RIFF");
-      view.setUint32(4, 36 + samples.length * 2, true);
-      writeText(8, "WAVE");
-      writeText(12, "fmt ");
-      view.setUint32(16, 16, true);
-      view.setUint16(20, 1, true);
-      view.setUint16(22, 1, true);
-      view.setUint32(24, sampleRate, true);
-      view.setUint32(28, sampleRate * 2, true);
-      view.setUint16(32, 2, true);
-      view.setUint16(34, 16, true);
-      writeText(36, "data");
-      view.setUint32(40, samples.length * 2, true);
-      for (let index = 0; index < samples.length; index++) {
-        const sample = Math.max(-1, Math.min(1, samples[index]));
-        view.setInt16(44 + index * 2, Math.round(sample * (sample < 0 ? 32768 : 32767)), true);
-      }
-      return new Blob([buffer], { type: "audio/wav" });
-    }
-
-    async function createShazamSample(file) {
-      const sample = await createAudioSample(file);
-      if (sample.status !== "ready") return sample;
-      const { mono, sampleRate } = sample;
-      const bytes = new Uint8Array(mono.length * 2);
-      const pcmView = new DataView(bytes.buffer);
-      for (let index = 0; index < mono.length; index++) {
-        const value = Math.round(Math.max(-1, Math.min(1, mono[index])) * 32767);
-        pcmView.setInt16(index * 2, value, true);
-      }
-      let binary = "";
-      for (let offset = 0; offset < bytes.length; offset += 0x8000) {
-        binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
-      }
-      return { status: "ready", pcmBase64: btoa(binary), sampleRate };
-    }
-
-    async function identifyWithShazam(file) {
-      const handler = window.webkit?.messageHandlers?.shazamRecognition;
-      if (!handler) return { status: "unavailable" };
-
-      let sample;
-      try {
-        sample = await createShazamSample(file);
-      } catch (error) {
-        console.error("Could not prepare audio for Shazam identification.", error);
-        return { status: "error", message: "This audio couldn't be prepared for Shazam." };
-      }
-      if (sample.status !== "ready") return sample;
-
-      const requestId = crypto.randomUUID();
-      return new Promise((resolve) => {
-        const finish = (result) => {
-          clearTimeout(timeout);
-          window.removeEventListener("songlibrary-shazam-result", onResult);
-          resolve(result);
-        };
-        const onResult = (event) => {
-          if (event.detail?.id === requestId) finish(event.detail.result);
-        };
-        const timeout = setTimeout(() => {
-          finish({ status: "error", message: "Shazam identification timed out." });
-        }, 30000);
-
-        window.addEventListener("songlibrary-shazam-result", onResult);
-        try {
-          handler.postMessage({
-            id: requestId,
-            pcmBase64: sample.pcmBase64,
-            sampleRate: sample.sampleRate
-          });
-        } catch (error) {
-          console.error("Could not contact the iOS Shazam integration.", error);
-          finish({ status: "error", message: "The iOS Shazam integration couldn't be reached." });
-        }
-      });
-    }
-
-    async function identifyWithAudD(file) {
-      const sample = await createAudioSample(file);
-      if (sample.status !== "ready") return sample;
-
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 60000);
-      try {
-        const response = await fetch("/api/recognize", {
-          method: "POST",
-          headers: { "Content-Type": "audio/wav" },
-          body: encodeWaveSample(sample.mono, sample.sampleRate),
-          signal: controller.signal
-        });
-        let result;
-        const responseText = await response.text();
-        const contentType = response.headers.get("content-type") || "";
-        if (!contentType.toLowerCase().includes("application/json")) {
-          console.error("The recognition server returned non-JSON content.", {
-            status: response.status,
-            contentType,
-            responseText: responseText.slice(0, 500)
-          });
-          return {
-            status: "error",
-            message: response.status === 404
-              ? "Recognition isn't available on this URL. Start the Node server and open http://127.0.0.1:3000."
-              : "The recognition server returned an invalid response. Start the Node server and try again."
-          };
-        }
-        try {
-          result = JSON.parse(responseText);
-        } catch (error) {
-          console.error("The recognition server returned invalid JSON.", error);
-          return { status: "error", message: "The recognition server returned an invalid response." };
-        }
-        if (!response.ok) {
-          return {
-            status: "error",
-            message: result.error || "Song recognition failed. Please try again."
-          };
-        }
-        if (result.status !== "match" && result.status !== "noMatch") {
-          return { status: "error", message: "The recognition server returned an unexpected response." };
-        }
-        return result;
-      } catch (error) {
-        if (error.name === "AbortError") {
-          return { status: "error", message: "Song recognition timed out. Please try again." };
-        }
-        console.error("Could not reach the AudD recognition server.", error);
-        return {
-          status: "error",
-          message: "The AudD server couldn't be reached. Start the Node server and try again."
-        };
-      } finally {
-        clearTimeout(timeout);
-      }
-    }
-
-    function identifyAudioFile(file) {
-      return window.webkit?.messageHandlers?.shazamRecognition
-        ? identifyWithShazam(file)
-        : identifyWithAudD(file);
-    }
-
     function pictureUrl(picture) {
       if (!picture || !picture.data) return null;
       const bytes = new Uint8Array(picture.data);
@@ -1231,21 +1010,6 @@
         }
       }
       return "";
-    }
-
-    function renderRecognitionResult(identification) {
-      $("#recognition-title").textContent = identification.title || "Unknown title";
-      $("#recognition-artist").textContent = identification.artist || "Unknown artist";
-      $("#recognition-album").textContent = identification.album || "Album not provided";
-      const confidence = identification.confidence;
-      const percentage = Number.isFinite(confidence)
-        ? (confidence <= 1 ? confidence * 100 : confidence)
-        : null;
-      const confidenceText = Number.isFinite(percentage) && percentage >= 0 && percentage <= 100
-        ? `Match confidence: ${Math.round(percentage)}%`
-        : `Match confidence: Not provided by ${identification.provider || "the recognition service"}.`;
-      $("#recognition-confidence").textContent = confidenceText;
-      $("#recognition-result").hidden = false;
     }
 
     function hydrate(record) {
@@ -1593,10 +1357,9 @@
       $("#next-track").disabled = !song || !hasNextTrack();
       $("#play-toggle").disabled = !song;
       renderPlaybackModes();
-      const identifyButton = $("#identify-song");
-      identifyButton.hidden = !song;
-      identifyButton.disabled = !song || identifyingSong;
-      identifyButton.textContent = identifyingSong ? "Identifying…" : "Identify song";
+      const findLyricsButton = $("#find-lyrics");
+      findLyricsButton.hidden = !song;
+      findLyricsButton.disabled = !song;
       $("#more-toggle").hidden = !song;
       $("#more-toggle").setAttribute("aria-expanded", String(moreOpen));
       $("#more-menu").hidden = !song || !moreOpen || editingDetails;
@@ -1827,81 +1590,27 @@
       }
     }
 
-    async function identifySelectedSong() {
+    function findLyricsForSelectedSong() {
       const song = songs.find((item) => item.id === selectedId);
-      if (!song || identifyingSong) return;
+      if (!song) return;
 
-      identifyingSong = true;
-      identifyingSongId = song.id;
-      const identifyButton = $("#identify-song");
-      identifyButton.disabled = true;
-      identifyButton.textContent = "Identifying…";
-      $("#recognition-result").hidden = true;
-      const provider = window.webkit?.messageHandlers?.shazamRecognition ? "ShazamKit" : "AudD";
-      $("#player-status").textContent = `Checking this song with ${provider}…`;
-      let statusMessage;
-      try {
-        const identification = await identifyAudioFile(song.file);
-        if (identification.status === "match") {
-          const title = typeof identification.title === "string" && identification.title.trim()
-            ? identification.title.trim()
-            : song.title || "";
-          const artist = typeof identification.artist === "string" && identification.artist.trim()
-            ? identification.artist.trim()
-            : song.artist || "";
-          const album = typeof identification.album === "string" && identification.album.trim()
-            ? identification.album.trim()
-            : song.album || "";
-          const newArtworkUrl = typeof identification.artworkUrl === "string" &&
-            identification.artworkUrl.startsWith("https://")
-            ? identification.artworkUrl
-            : "";
-          const artworkUrl = newArtworkUrl || song.artworkUrl || "";
-          const picture = newArtworkUrl ? null : song.picture || null;
-          const updates = {
-            title,
-            artist,
-            album,
-            picture,
-            artworkUrl,
-            identificationConfidence: Number.isFinite(identification.confidence)
-              ? identification.confidence
-              : null,
-            recognitionProvider: identification.provider || provider
-          };
-          await database("put", storedRecord(song, updates));
-          if (newArtworkUrl && song.artUrl && song.artUrl.startsWith("blob:")) {
-            URL.revokeObjectURL(song.artUrl);
-          }
-          song.title = title;
-          song.artist = artist;
-          song.album = album;
-          song.picture = picture;
-          song.artworkUrl = artworkUrl;
-          song.identificationConfidence = updates.identificationConfidence;
-          song.recognitionProvider = updates.recognitionProvider;
-          if (newArtworkUrl) song.artUrl = newArtworkUrl;
-          songs.sort((a, b) => (a.artist || "").localeCompare(b.artist || "") ||
-            (a.title || "").localeCompare(b.title || ""));
-          renderLibrary();
-          if (selectedId === song.id) renderPlayer();
-          renderRecognitionResult({ ...identification, title, artist, album, provider });
-          statusMessage = `${provider} identified and updated this song.`;
-        } else if (identification.status === "noMatch") {
-          statusMessage = `${provider} couldn't find a match for this song.`;
-        } else {
-          statusMessage = identification.message || `${provider} couldn't identify this song.`;
-        }
-      } catch (error) {
-        console.error("Could not identify or update this song.", error);
-        statusMessage = "Couldn't identify or update this song. Please try again.";
-      } finally {
-        identifyingSong = false;
-        identifyingSongId = null;
-        identifyButton.disabled = !songs.some((item) => item.id === selectedId);
-        identifyButton.textContent = "Identify song";
-        if (selectedId === song.id) $("#player-status").textContent = statusMessage;
+      lyricsOpen = true;
+      if (!song.lyrics) {
+        $("#lyrics-input").value = "";
+        $("#lyrics-input").hidden = false;
+        $("#save-lyrics").hidden = false;
       }
+      renderPlayer();
+
+      const query = [song.artist, song.title].filter((value) => value && value.trim()).join(" ");
+      $("#player-status").textContent = query
+        ? `Lyrics search: ${query}. Automatic lyrics retrieval is not configured; review or paste lyrics below.`
+        : "Add a song title and artist in More options, then search for lyrics.";
+      window.open(
+        "https://genius.com/search?q=" + encodeURIComponent(query),
+        "_blank",
+        "noopener,noreferrer"
+      );
     }
 
     async function saveLyrics() {
@@ -1921,12 +1630,6 @@
     }
 
     async function removeSong(song) {
-      if (identifyingSongId === song.id) {
-        const message = "Wait for song identification to finish before removing this song.";
-        $("#player-status").textContent = message;
-        $("#status").textContent = message;
-        return;
-      }
       if (!confirm(`Remove "${song.title || "this song"}"?`)) return;
       try {
         await removeSongAndPlaylistReferences(song.id);
@@ -1966,7 +1669,6 @@
     function selectSong(id, autoplay = false, preserveShuffleQueue = false) {
       const song = songs.find((item) => item.id === id);
       if (!song) return;
-      $("#recognition-result").hidden = true;
       const audio = $("#audio");
       const changed = selectedId !== id;
       selectedId = id;
@@ -2007,9 +1709,6 @@
 
     async function addFiles(files) {
       let added = 0;
-      let identified = 0;
-      let identificationIssues = 0;
-      const nativeShazamAvailable = Boolean(window.webkit?.messageHandlers?.shazamRecognition);
       for (const file of files) {
         if (songs.some((song) => song.name === file.name && song.size === file.size)) continue;
 
@@ -2017,53 +1716,24 @@
         const tags = await readTags(file);
         const guessed = parseMediaTitle(file.name);
         const taggedTitle = tags.title ? parseMediaTitle(tags.title) : null;
-        let identification = { status: "unavailable" };
-        if (nativeShazamAvailable) {
-          $("#status").textContent = `Checking ${file.name} with Shazam…`;
-          identification = await identifyWithShazam(file);
-          if (identification.status === "match") identified++;
-          else if (identification.status !== "noMatch") identificationIssues++;
-        }
-        const artworkUrl = identification.status === "match" &&
-          typeof identification.artworkUrl === "string" &&
-          identification.artworkUrl.startsWith("https://")
-          ? identification.artworkUrl
-          : "";
         const picture = tags.picture ? new Blob(
           [new Uint8Array(tags.picture.data)],
           { type: tags.picture.format || "image/jpeg" }
         ) : null;
-        const identifiedTitle = identification.status === "match" && identification.title
-          ? identification.title.trim()
-          : null;
 
         const record = {
           id: crypto.randomUUID(),
           file,
           name: file.name,
           size: file.size,
-          title: identification.status === "match" && identification.title
-            ? identifiedTitle
-            : taggedTitle ? taggedTitle.cleanSongTitle : guessed.cleanSongTitle,
-          artist: identification.status === "match" && identification.artist
-            ? identification.artist
-            : tags.artist || identifiedTitle?.extractedArtist ||
-              taggedTitle?.extractedArtist || guessed.extractedArtist,
-          album: identification.status === "match" && identification.album
-            ? identification.album
-            : tags.album || "",
+          title: taggedTitle ? taggedTitle.cleanSongTitle : guessed.cleanSongTitle,
+          artist: tags.artist || taggedTitle?.extractedArtist || guessed.extractedArtist,
+          album: tags.album || "",
           year: tags.year || "",
           genre: tags.genre || "",
           lyrics: lyricsFrom(tags).trim(),
-          picture: artworkUrl ? null : picture,
-          artworkUrl,
-          identificationConfidence: identification.status === "match" &&
-            Number.isFinite(identification.confidence)
-            ? identification.confidence
-            : null,
-          recognitionProvider: identification.status === "match"
-            ? identification.provider || "ShazamKit"
-            : ""
+          picture,
+          artworkUrl: ""
         };
 
         await database("put", record);
@@ -2075,14 +1745,7 @@
       if (!added) {
         $("#status").textContent = "These songs are already in the library.";
       } else {
-        const matchStatus = nativeShazamAvailable
-          ? identified
-            ? ` Shazam identified ${identified} song${identified === 1 ? "" : "s"}.`
-            : identificationIssues
-              ? " Shazam couldn't identify some files; their existing details were kept."
-              : " Shazam didn't find a match; existing details were kept."
-          : "";
-        $("#status").textContent = `Added ${added} song${added === 1 ? "" : "s"}.${matchStatus}`;
+        $("#status").textContent = `Added ${added} song${added === 1 ? "" : "s"}.`;
       }
       renderLibrary();
       if (added) selectSong(songs[0].id);
@@ -2174,7 +1837,7 @@
       renderPlayer();
     });
     $("#save-lyrics").addEventListener("click", saveLyrics);
-    $("#identify-song").addEventListener("click", identifySelectedSong);
+    $("#find-lyrics").addEventListener("click", findLyricsForSelectedSong);
     $("#more-toggle").addEventListener("click", () => {
       moreOpen = !moreOpen;
       renderPlayer();
