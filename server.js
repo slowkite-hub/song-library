@@ -157,7 +157,7 @@ async function recognize(request, response) {
   form.set("file", new Blob([audio], { type: "audio/wav" }), "sample.wav");
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 15000);
+  const timeout = setTimeout(() => controller.abort(), 45000);
   try {
     const providerResponse = await fetch("https://api.audd.io/", {
       method: "POST",
@@ -244,7 +244,7 @@ const server = http.createServer((request, response) => {
   serveStaticFile(request, response, pathname);
 });
 
-server.requestTimeout = 30000;
+server.requestTimeout = 75000;
 server.listen(PORT, HOST, () => {
   console.log(`Song Library is available at http://${HOST}:${PORT}`);
   if (!process.env.AUDD_API_TOKEN) {
