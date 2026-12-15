@@ -9,7 +9,7 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./song-app-icon-192.png">
   <link rel="apple-touch-icon" href="./song-app-icon-192.png">
-  <title>My Song Library</title>
+  <title>Renna Mo</title>
   <style>
     :root {
       color-scheme: dark;
@@ -101,7 +101,7 @@
       aspect-ratio: 1;
       border: 1px solid rgba(255,255,255,.07);
       border-radius: 28px;
-      background: linear-gradient(145deg, #29372a, #171d19 65%, #232b24);
+      background: #3152d5;
       box-shadow: 0 22px 65px rgba(0,0,0,.32);
     }
     .cover-frame img {
@@ -115,9 +115,9 @@
       width: 100%;
       height: 100%;
       place-items: center;
-      color: rgba(182,243,107,.8);
+      color: #fff;
     }
-    .cover-placeholder svg { width: 72px; height: 72px; }
+    .cover-placeholder svg { width: 58%; height: 58%; stroke-width: 0; fill: currentColor; }
     .track-heading {
       width: 100%;
       margin: 20px 0 0;
@@ -397,6 +397,91 @@
       margin: 4px 0 0;
       color: var(--muted);
     }
+    .playlist-panel {
+      margin-bottom: 16px;
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: var(--surface);
+    }
+    .playlist-panel h2 {
+      margin: 0 0 10px;
+      font-size: 18px;
+    }
+    .playlist-create {
+      display: flex;
+      gap: 8px;
+    }
+    .playlist-create input {
+      min-width: 0;
+      flex: 1;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .playlist-create button, .playlist-detail-heading button {
+      flex: none;
+      padding: 9px 12px;
+      border: 0;
+      border-radius: 999px;
+      background: var(--accent);
+      color: var(--accent-ink);
+      font-size: 13px;
+      font-weight: 750;
+    }
+    .playlist-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .playlist-select {
+      padding: 8px 12px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13px;
+    }
+    .playlist-select[aria-pressed="true"] {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .playlist-detail {
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
+    }
+    .playlist-detail-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .playlist-detail-heading h3 {
+      overflow: hidden;
+      margin: 0;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .playlist-detail-heading p {
+      margin: 2px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .playlist-detail-heading button {
+      background: var(--surface-raised);
+      color: var(--danger);
+    }
+    #playlist-songs {
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--bg);
+    }
     .add-panel {
       display: flex;
       align-items: center;
@@ -492,6 +577,20 @@
       color: var(--danger);
     }
     .delete-song svg { width: 18px; height: 18px; }
+    .playlist-action {
+      flex: none;
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: transparent;
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .playlist-action:disabled {
+      color: var(--muted);
+      cursor: default;
+    }
     .art {
       display: grid;
       width: 48px;
@@ -575,7 +674,7 @@
       <div class="brand-mark" aria-hidden="true">♫</div>
       <div class="header-copy">
         <p class="eyebrow">NOW PLAYING</p>
-        <p id="track-context" class="track-context">Choose a song to start listening</p>
+        <p id="track-context" class="track-context">Renna Mo · My Song Library</p>
       </div>
     </header>
 
@@ -583,13 +682,13 @@
       <div class="player-content">
         <div class="cover-frame">
           <div id="cover-placeholder" class="cover-placeholder" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.4 16.8a3.7 3.7 0 1 1-3.7-3.7c.7 0 1.3.2 1.9.5V4.2l10.7-2v11.2a3.7 3.7 0 1 1-1.8-3.2V6l-7 1.3v9.5z"/></svg>
           </div>
           <img id="cover-image" alt="" hidden>
         </div>
 
         <div class="track-heading">
-          <h1 id="track-title" class="track-title">Your next favorite song</h1>
+          <h1 id="track-title" class="track-title">Renna Mo</h1>
         </div>
 
         <div class="playback-timeline">
@@ -680,6 +779,24 @@
         <h1>Library</h1>
         <p>Your music, saved on this device.</p>
       </div>
+      <section class="playlist-panel" aria-labelledby="playlist-heading">
+        <h2 id="playlist-heading">Playlists</h2>
+        <form id="playlist-form" class="playlist-create">
+          <input id="playlist-name" type="text" maxlength="60" placeholder="Playlist name" aria-label="Playlist name" required>
+          <button type="submit">Create</button>
+        </form>
+        <div id="playlists" class="playlist-list"></div>
+        <div id="playlist-detail" class="playlist-detail" hidden>
+          <div class="playlist-detail-heading">
+            <div>
+              <h3 id="selected-playlist-name"></h3>
+              <p id="selected-playlist-count"></p>
+            </div>
+            <button id="delete-playlist" type="button">Delete playlist</button>
+          </div>
+          <div id="playlist-songs"></div>
+        </div>
+      </section>
       <div class="add-panel">
         <div class="add-copy">
           <strong>Add to your library</strong>
@@ -713,7 +830,9 @@
   <script>
     const $ = (selector) => document.querySelector(selector);
     let songs = [];
+    let playlists = [];
     let selectedId = null;
+    let selectedPlaylistId = null;
     let lyricsOpen = false;
     let moreOpen = false;
     let editingDetails = false;
@@ -733,18 +852,22 @@
 
     function openDatabase() {
       return new Promise((resolve, reject) => {
-        const request = indexedDB.open("simple-song-library", 1);
-        request.onupgradeneeded = () => request.result.createObjectStore("songs", { keyPath: "id" });
+        const request = indexedDB.open("simple-song-library", 2);
+        request.onupgradeneeded = () => {
+          const db = request.result;
+          if (!db.objectStoreNames.contains("songs")) db.createObjectStore("songs", { keyPath: "id" });
+          if (!db.objectStoreNames.contains("playlists")) db.createObjectStore("playlists", { keyPath: "id" });
+        };
         request.onsuccess = () => resolve(request.result);
         request.onerror = () => reject(request.error);
       });
     }
 
-    async function database(action, record) {
+    async function database(action, record, storeName = "songs") {
       const db = await openDatabase();
       return new Promise((resolve, reject) => {
-        const transaction = db.transaction("songs", action === "get" ? "readonly" : "readwrite");
-        const store = transaction.objectStore("songs");
+        const transaction = db.transaction(storeName, action === "get" ? "readonly" : "readwrite");
+        const store = transaction.objectStore(storeName);
         let request;
 
         if (action === "get") request = store.getAll();
@@ -753,6 +876,27 @@
 
         request.onsuccess = () => resolve(request.result);
         request.onerror = () => reject(request.error);
+      });
+    }
+
+    async function removeSongAndPlaylistReferences(id) {
+      const db = await openDatabase();
+      return new Promise((resolve, reject) => {
+        const transaction = db.transaction(["songs", "playlists"], "readwrite");
+        const playlistStore = transaction.objectStore("playlists");
+        const request = playlistStore.getAll();
+        transaction.objectStore("songs").delete(id);
+        request.onsuccess = () => {
+          request.result.forEach((playlist) => {
+            if (playlist.songIds.includes(id)) {
+              playlistStore.put({ ...playlist, songIds: playlist.songIds.filter((songId) => songId !== id) });
+            }
+          });
+        };
+        request.onerror = () => transaction.abort();
+        transaction.oncomplete = resolve;
+        transaction.onerror = () => reject(transaction.error || request.error);
+        transaction.onabort = () => reject(transaction.error || request.error);
       });
     }
 
@@ -1224,8 +1368,8 @@
 
       $("#track-context").textContent = song
         ? `${song.artist || "Unknown artist"} · ${song.album || "Unknown album"}`
-        : "Choose a song from your library";
-      $("#track-title").textContent = song ? song.title || "Unknown title" : "Your next favorite song";
+        : "Renna Mo · My Song Library";
+      $("#track-title").textContent = song ? song.title || "Unknown title" : "Renna Mo";
       cover.hidden = !song || !song.artUrl;
       if (cover.hidden) cover.removeAttribute("src");
       else cover.src = song.artUrl;
@@ -1261,10 +1405,87 @@
       renderPlaybackState();
     }
 
+    function renderPlaylistRow(song, action) {
+      const row = element("div", "song");
+      const button = element("button", "song-main");
+      button.type = "button";
+      button.setAttribute("aria-label", `Play ${song.title || "Unknown title"} by ${song.artist || "Unknown artist"}`);
+
+      if (song.artUrl) {
+        const art = element("img", "art");
+        art.src = song.artUrl;
+        art.alt = "";
+        button.append(art);
+      } else {
+        button.append(element("div", "art", "♪"));
+      }
+
+      const info = element("div", "song-info");
+      info.append(element("div", "song-title", song.title || "Unknown title"));
+      info.append(element("div", "song-meta", [song.artist, song.album].filter(Boolean).join(" · ") || "Unknown artist"));
+      button.append(info);
+      button.onclick = () => selectSong(song.id);
+      row.append(button);
+
+      if (action) {
+        const actionButton = element("button", "playlist-action", action.label);
+        actionButton.type = "button";
+        actionButton.disabled = Boolean(action.disabled);
+        actionButton.setAttribute("aria-label", action.ariaLabel);
+        actionButton.onclick = action.onClick;
+        row.append(actionButton);
+      }
+
+      return row;
+    }
+
+    function renderPlaylists() {
+      const playlistList = $("#playlists");
+      playlistList.textContent = "";
+      playlists.forEach((playlist) => {
+        const button = element("button", "playlist-select",
+          `${playlist.name} · ${playlist.songIds.length}`);
+        button.type = "button";
+        button.setAttribute("aria-pressed", String(playlist.id === selectedPlaylistId));
+        button.onclick = () => {
+          selectedPlaylistId = playlist.id;
+          renderLibrary();
+        };
+        playlistList.append(button);
+      });
+
+      const playlist = playlists.find((item) => item.id === selectedPlaylistId);
+      const detail = $("#playlist-detail");
+      detail.hidden = !playlist;
+      if (!playlist) return;
+
+      const playlistSongs = playlist.songIds
+        .map((id) => songs.find((song) => song.id === id))
+        .filter(Boolean);
+      $("#selected-playlist-name").textContent = playlist.name;
+      $("#selected-playlist-count").textContent =
+        `${playlistSongs.length} song${playlistSongs.length === 1 ? "" : "s"}`;
+      const playlistSongsElement = $("#playlist-songs");
+      playlistSongsElement.textContent = "";
+      if (!playlistSongs.length) {
+        playlistSongsElement.append(element("p", "empty", "This playlist is empty. Add songs from your library below."));
+        return;
+      }
+
+      playlistSongs.forEach((song) => {
+        playlistSongsElement.append(renderPlaylistRow(song, {
+          label: "Remove",
+          ariaLabel: `Remove ${song.title || "song"} from ${playlist.name}`,
+          onClick: () => removeSongFromPlaylist(playlist, song)
+        }));
+      });
+    }
+
     function renderLibrary() {
       const library = $("#library");
       library.textContent = "";
       $("#search").hidden = songs.length < 6;
+      renderPlaylists();
 
       if (!songs.length) {
         library.append(element("p", "empty", "No songs yet. Add audio files to get started."));
@@ -1282,28 +1503,13 @@
       }
 
       visible.forEach((song) => {
-        const row = element("div", "song");
+        const row = renderPlaylistRow(song, selectedPlaylistId ? {
+          label: playlists.find((playlist) => playlist.id === selectedPlaylistId).songIds.includes(song.id) ? "Added" : "Add",
+          disabled: playlists.find((playlist) => playlist.id === selectedPlaylistId).songIds.includes(song.id),
+          ariaLabel: `Add ${song.title || "song"} to ${playlists.find((playlist) => playlist.id === selectedPlaylistId).name}`,
+          onClick: () => addSongToPlaylist(selectedPlaylistId, song)
+        } : null);
         row.classList.toggle("selected", song.id === selectedId);
-
-        const button = element("button", "song-main");
-        button.type = "button";
-        button.setAttribute("aria-label", `Play ${song.title || "Unknown title"} by ${song.artist || "Unknown artist"}`);
-
-        if (song.artUrl) {
-          const art = element("img", "art");
-          art.src = song.artUrl;
-          art.alt = "";
-          button.append(art);
-        } else {
-          button.append(element("div", "art", "♪"));
-        }
-
-        const info = element("div", "song-info");
-        info.append(element("div", "song-title", song.title || "Unknown title"));
-        info.append(element("div", "song-meta", [song.artist, song.album].filter(Boolean).join(" · ") || "Unknown artist"));
-        button.append(info);
-        button.onclick = () => selectSong(song.id);
-        row.append(button);
 
         const deleteButton = element("button", "delete-song");
         deleteButton.type = "button";
@@ -1314,6 +1520,67 @@
         row.append(deleteButton);
         library.append(row);
       });
+    }
+
+    async function createPlaylist(event) {
+      event.preventDefault();
+      const name = $("#playlist-name").value.trim();
+      if (!name) return;
+      const playlist = { id: crypto.randomUUID(), name, songIds: [] };
+      try {
+        await database("put", playlist, "playlists");
+        playlists.push(playlist);
+        selectedPlaylistId = playlist.id;
+        $("#playlist-name").value = "";
+        renderLibrary();
+        $("#status").textContent = `Created playlist "${name}". Add songs from your library below.`;
+      } catch (error) {
+        console.error("Could not create playlist.", error);
+        $("#status").textContent = "Couldn't create playlist. Please try again.";
+      }
+    }
+
+    async function addSongToPlaylist(playlistId, song) {
+      const playlist = playlists.find((item) => item.id === playlistId);
+      if (!playlist || playlist.songIds.includes(song.id)) return;
+      const updated = { ...playlist, songIds: [...playlist.songIds, song.id] };
+      try {
+        await database("put", updated, "playlists");
+        Object.assign(playlist, updated);
+        renderLibrary();
+        $("#status").textContent = `Added "${song.title || "song"}" to "${playlist.name}".`;
+      } catch (error) {
+        console.error("Could not add song to playlist.", error);
+        $("#status").textContent = "Couldn't add this song to the playlist. Please try again.";
+      }
+    }
+
+    async function removeSongFromPlaylist(playlist, song) {
+      const updated = { ...playlist, songIds: playlist.songIds.filter((id) => id !== song.id) };
+      try {
+        await database("put", updated, "playlists");
+        Object.assign(playlist, updated);
+        renderLibrary();
+        $("#status").textContent = `Removed "${song.title || "song"}" from "${playlist.name}".`;
+      } catch (error) {
+        console.error("Could not remove song from playlist.", error);
+        $("#status").textContent = "Couldn't remove this song from the playlist. Please try again.";
+      }
+    }
+
+    async function deleteSelectedPlaylist() {
+      const playlist = playlists.find((item) => item.id === selectedPlaylistId);
+      if (!playlist || !confirm(`Delete the playlist "${playlist.name}"?`)) return;
+      try {
+        await database("delete", playlist.id, "playlists");
+        playlists = playlists.filter((item) => item.id !== playlist.id);
+        selectedPlaylistId = null;
+        renderLibrary();
+        $("#status").textContent = `Deleted playlist "${playlist.name}".`;
+      } catch (error) {
+        console.error("Could not delete playlist.", error);
+        $("#status").textContent = "Couldn't delete this playlist. Please try again.";
+      }
     }
 
     async function saveSongDetails(event) {
@@ -1448,13 +1715,16 @@
     async function removeSong(song) {
       if (!confirm(`Remove "${song.title || "this song"}"?`)) return;
       try {
-        await database("delete", song.id);
+        await removeSongAndPlaylistReferences(song.id);
       } catch (error) {
         console.error("Could not remove song.", error);
         $("#player-status").textContent = "Couldn't remove this song. Please try again.";
         return;
       }
       const audio = $("#audio");
+      playlists.forEach((playlist) => {
+        playlist.songIds = playlist.songIds.filter((id) => id !== song.id);
+      });
       const wasSelected = selectedId === song.id;
       if (song.audioUrl) URL.revokeObjectURL(song.audioUrl);
       if (song.artUrl && song.artUrl.startsWith("blob:")) URL.revokeObjectURL(song.artUrl);
@@ -1717,11 +1987,14 @@
       if (files.length) addFiles(files);
     });
     $("#search").addEventListener("input", renderLibrary);
+    $("#playlist-form").addEventListener("submit", createPlaylist);
+    $("#delete-playlist").addEventListener("click", deleteSelectedPlaylist);
 
     (async () => {
       try {
         const records = await database("get");
         songs = records.map(hydrate);
+        playlists = await database("get", undefined, "playlists");
         songs.sort((a, b) => (a.artist || "").localeCompare(b.artist || "") || (a.title || "").localeCompare(b.title || ""));
         renderLibrary();
         if (songs.length) selectSong(songs[0].id);
