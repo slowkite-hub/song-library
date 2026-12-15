@@ -173,7 +173,7 @@ async function recognize(request, response) {
       return;
     }
 
-    if (!providerResponse.ok || payload.status !== "success") {
+    if (!providerResponse.ok || !payload || typeof payload !== "object" || payload.status !== "success") {
       sendJson(response, 502, { error: getProviderError(payload) });
       return;
     }

@@ -2,10 +2,10 @@
   "name": "My Song Library",
   "short_name": "My Songs",
   "start_url": "./index.html",
-  "scope":"/song-library/,
+  "scope": "./",
   "display": "standalone",
-  "background_color": "#101411",
-  "theme_color": "#101411",
+  "background_color": "#101522",
+  "theme_color": "#101522",
   "icons": [
     {
       "src": "./song-app-icon-192.png",
