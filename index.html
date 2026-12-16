@@ -982,6 +982,57 @@
       };
     }
 
+    function resolveImportedMetadata(fileName, tags) {
+      const guessed = parseMediaTitle(fileName);
+      const taggedTitle = tags.title ? parseMediaTitle(tags.title) : null;
+      const taggedTitleText = cleanMediaTitle(tags.title || "");
+      const artist = cleanMediaTitle(
+        tags.artist || taggedTitle?.extractedArtist || guessed.extractedArtist
+      );
+
+      let title = taggedTitle
+        ? taggedTitle.confidence !== "low"
+          ? taggedTitle.cleanSongTitle
+          : taggedTitleText
+        : guessed.cleanSongTitle;
+
+      const titleMatchesArtist = artist && (
+        cleanMediaTitle(title).localeCompare(artist, undefined, { sensitivity: "accent" }) === 0 ||
+        cleanMediaTitle(tags.title).localeCompare(artist, undefined, { sensitivity: "accent" }) === 0
+      );
+
+      if (
+        titleMatchesArtist &&
+        guessed.confidence !== "low" &&
+        guessed.cleanSongTitle &&
+        guessed.cleanSongTitle.localeCompare(artist, undefined, { sensitivity: "accent" }) !== 0
+      ) {
+        title = guessed.cleanSongTitle;
+      }
+
+      return { title, artist };
+    }
+
+    function normalizeExistingMetadata(record) {
+      const guessed = parseMediaTitle(record.name || "");
+      if (guessed.confidence === "low" || !guessed.cleanSongTitle) return record;
+
+      const title = cleanMediaTitle(record.title || "");
+      const artist = cleanMediaTitle(record.artist || "");
+      if (
+        title &&
+        title.localeCompare(artist, undefined, { sensitivity: "accent" }) !== 0
+      ) {
+        return record;
+      }
+
+      return {
+        ...record,
+        title: guessed.cleanSongTitle,
+        artist: artist || guessed.extractedArtist
+      };
+    }
+
     function readTags(file) {
       return new Promise((resolve) => {
         if (!window.jsmediatags) return resolve({});
@@ -1714,8 +1765,7 @@
 
         $("#status").textContent = `Reading ${file.name}…`;
         const tags = await readTags(file);
-        const guessed = parseMediaTitle(file.name);
-        const taggedTitle = tags.title ? parseMediaTitle(tags.title) : null;
+        const metadata = resolveImportedMetadata(file.name, tags);
         const picture = tags.picture ? new Blob(
           [new Uint8Array(tags.picture.data)],
           { type: tags.picture.format || "image/jpeg" }
@@ -1726,8 +1776,8 @@
           file,
           name: file.name,
           size: file.size,
-          title: taggedTitle ? taggedTitle.cleanSongTitle : guessed.cleanSongTitle,
-          artist: tags.artist || taggedTitle?.extractedArtist || guessed.extractedArtist,
+          title: metadata.title,
+          artist: metadata.artist,
           album: tags.album || "",
           year: tags.year || "",
           genre: tags.genre || "",
@@ -1881,7 +1931,11 @@
     (async () => {
       try {
         const records = await database("get");
-        songs = records.map(hydrate);
+        const normalizedRecords = records.map(normalizeExistingMetadata);
+        await Promise.all(normalizedRecords
+          .filter((record, index) => record !== records[index])
+          .map((record) => database("put", record)));
+        songs = normalizedRecords.map(hydrate);
         playlists = await database("get", undefined, "playlists");
         songs.sort((a, b) => (a.artist || "").localeCompare(b.artist || "") || (a.title || "").localeCompare(b.title || ""));
         renderLibrary();
