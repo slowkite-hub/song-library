@@ -12,6 +12,6 @@ Start the app with `npm start`, then open the local address printed by the serve
 
 ## Lyrics
 
-Use **Find lyrics** to open a Genius search based on the song's title and artist. Review or paste lyrics in the lyrics panel, then press **Save lyrics** to store them in the local song library.
+AudD recognition automatically updates the song's detected metadata. Lyrics are not searched automatically; you can still paste lyrics into the lyrics panel and press **Save lyrics** to store them in the local song library.
 
 When embedded in iOS, the app publishes now-playing title, artist, album, artwork, and playback position to the Lock Screen and Control Center.

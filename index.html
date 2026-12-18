@@ -735,11 +735,9 @@
 
         <div class="player-extra">
           <button id="identify-song" class="more-toggle" type="button" disabled>Identify song</button>
-          <button id="find-lyrics" class="more-toggle" type="button" disabled>Find lyrics</button>
           <button id="more-toggle" class="more-toggle" type="button" aria-expanded="false" hidden>More options</button>
           <div id="more-menu" class="more-menu" hidden>
             <button id="edit-details" type="button">Edit song details</button>
-            <a id="genius-link" target="_blank" rel="noopener">Find on Genius</a>
             <button id="remove-song" class="remove" type="button">Remove song</button>
           </div>
         </div>
@@ -1416,9 +1414,6 @@
       $("#next-track").disabled = !song || !hasNextTrack();
       $("#play-toggle").disabled = !song;
       renderPlaybackModes();
-      const findLyricsButton = $("#find-lyrics");
-      findLyricsButton.hidden = !song;
-      findLyricsButton.disabled = !song;
       const identifyButton = $("#identify-song");
       identifyButton.hidden = !song;
       identifyButton.disabled = !song || identifyingSongId !== null;
@@ -1429,10 +1424,6 @@
       $("#edit-form").hidden = !song || !editingDetails;
       $("#player-status").textContent = "";
       renderTimeline();
-      if (song) {
-        $("#genius-link").href = "https://genius.com/search?q=" +
-          encodeURIComponent([song.artist, song.title].filter(Boolean).join(" "));
-      }
       if (!song && !audio.paused) audio.pause();
       renderPlaybackState();
     }
@@ -1651,29 +1642,6 @@
         console.error("Could not save song details.", error);
         $("#player-status").textContent = "Couldn't save song details. Please try again.";
       }
-    }
-
-    function findLyricsForSelectedSong() {
-      const song = songs.find((item) => item.id === selectedId);
-      if (!song) return;
-
-      lyricsOpen = true;
-      if (!song.lyrics) {
-        $("#lyrics-input").value = "";
-        $("#lyrics-input").hidden = false;
-        $("#save-lyrics").hidden = false;
-      }
-      renderPlayer();
-
-      const query = [song.artist, song.title].filter((value) => value && value.trim()).join(" ");
-      $("#player-status").textContent = query
-        ? `Lyrics search: ${query}. Automatic lyrics retrieval is not configured; review or paste lyrics below.`
-        : "Add a song title and artist in More options, then search for lyrics.";
-      window.open(
-        "https://genius.com/search?q=" + encodeURIComponent(query),
-        "_blank",
-        "noopener,noreferrer"
-      );
     }
 
     async function identifySelectedSong() {
@@ -1966,7 +1934,6 @@
     });
     $("#save-lyrics").addEventListener("click", saveLyrics);
     $("#identify-song").addEventListener("click", identifySelectedSong);
-    $("#find-lyrics").addEventListener("click", findLyricsForSelectedSong);
     $("#more-toggle").addEventListener("click", () => {
       moreOpen = !moreOpen;
       renderPlayer();
