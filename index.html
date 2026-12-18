@@ -296,7 +296,13 @@
     }
     .playback-modes button:disabled { color: #5b655d; cursor: default; }
     .playback-modes svg { width: 17px; height: 17px; }
-    .player-extra { position: relative; }
+    .player-extra {
+      position: relative;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+    }
     .more-toggle {
       padding: 8px 14px;
       border: 1px solid var(--line);
@@ -728,6 +734,7 @@
         </div>
 
         <div class="player-extra">
+          <button id="identify-song" class="more-toggle" type="button" disabled>Identify song</button>
           <button id="find-lyrics" class="more-toggle" type="button" disabled>Find lyrics</button>
           <button id="more-toggle" class="more-toggle" type="button" aria-expanded="false" hidden>More options</button>
           <div id="more-menu" class="more-menu" hidden>
@@ -826,6 +833,7 @@
     let shuffleIndex = -1;
     let timelineDragging = false;
     let lastNowPlayingSignature = "";
+    let identifyingSongId = null;
 
     function element(tag, className, text) {
       const node = document.createElement(tag);
@@ -1411,6 +1419,10 @@
       const findLyricsButton = $("#find-lyrics");
       findLyricsButton.hidden = !song;
       findLyricsButton.disabled = !song;
+      const identifyButton = $("#identify-song");
+      identifyButton.hidden = !song;
+      identifyButton.disabled = !song || identifyingSongId !== null;
+      identifyButton.textContent = identifyingSongId === (song && song.id) ? "Identifying…" : "Identify song";
       $("#more-toggle").hidden = !song;
       $("#more-toggle").setAttribute("aria-expanded", String(moreOpen));
       $("#more-menu").hidden = !song || !moreOpen || editingDetails;
@@ -1664,6 +1676,72 @@
       );
     }
 
+    async function identifySelectedSong() {
+      const song = songs.find((item) => item.id === selectedId);
+      if (!song || identifyingSongId) return;
+      if (location.protocol !== "http:" && location.protocol !== "https:") {
+        $("#player-status").textContent = "Open the app from its web server to identify songs.";
+        return;
+      }
+      if (song.file.size > 25 * 1024 * 1024) {
+        $("#player-status").textContent = "AudD can identify audio files up to 25 MB.";
+        return;
+      }
+
+      identifyingSongId = song.id;
+      renderPlayer();
+      $("#player-status").textContent = "Sending audio to AudD for identification…";
+      let statusMessage = "";
+      try {
+        const response = await fetch("./api/identify", {
+          method: "POST",
+          headers: {
+            "Content-Type": song.file.type || "application/octet-stream",
+            "X-Audio-Filename": encodeURIComponent(song.name)
+          },
+          body: song.file
+        });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || "Could not identify this song.");
+
+        const match = payload.result;
+        if (!match) {
+          statusMessage = "AudD couldn't recognize this audio.";
+          return;
+        }
+
+        const artworkUrl = (match.artwork_url || "")
+          .replace(/\{w\}/g, "600")
+          .replace(/\{h\}/g, "600");
+        const updates = {
+          title: match.title || song.title,
+          artist: match.artist || song.artist,
+          album: match.album || song.album,
+          year: match.release_date ? match.release_date.slice(0, 4) : song.year,
+          artworkUrl: artworkUrl || song.artworkUrl
+        };
+        await database("put", storedRecord(song, updates));
+        Object.assign(song, updates);
+        songs.sort((a, b) => (a.artist || "").localeCompare(b.artist || "") ||
+          (a.title || "").localeCompare(b.title || ""));
+        renderLibrary();
+        if (selectedId === song.id) {
+          statusMessage = `Identified: ${song.title} — ${song.artist}.`;
+        }
+      } catch (error) {
+        console.error("Could not identify the selected song.", error);
+        statusMessage = error.message || "Couldn't identify this song. Please try again.";
+      } finally {
+        identifyingSongId = null;
+        if (selectedId === song.id) {
+          renderPlayer();
+          $("#player-status").textContent = statusMessage;
+        } else {
+          renderPlayer();
+        }
+      }
+    }
+
     async function saveLyrics() {
       const song = songs.find((item) => item.id === selectedId);
       if (!song) return;
@@ -1887,6 +1965,7 @@
       renderPlayer();
     });
     $("#save-lyrics").addEventListener("click", saveLyrics);
+    $("#identify-song").addEventListener("click", identifySelectedSong);
     $("#find-lyrics").addEventListener("click", findLyricsForSelectedSong);
     $("#more-toggle").addEventListener("click", () => {
       moreOpen = !moreOpen;
