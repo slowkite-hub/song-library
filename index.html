@@ -1155,17 +1155,16 @@
         return;
       }
 
-      const artworkUrl = [song.artworkUrl, song.artUrl].find((source) => {
+      const artworkUrl = [song.artUrl, song.artworkUrl].find((source) => {
         if (typeof source !== "string") return false;
         try {
-          return new URL(source, document.baseURI).protocol === "https:";
+          const protocol = new URL(source, document.baseURI).protocol;
+          return protocol === "https:" || protocol === "blob:";
         } catch {
           return false;
         }
       }) || new URL("./fallback-cover.svg", document.baseURI).href;
-      const artwork = new URL(artworkUrl, document.baseURI).protocol === "https:"
-        ? [{ src: new URL(artworkUrl, document.baseURI).href, sizes: "512x512" }]
-        : [];
+      const artwork = [{ src: artworkUrl, sizes: "512x512" }];
 
       navigator.mediaSession.metadata = new window.MediaMetadata({
         title: song.title || "Unknown title",
