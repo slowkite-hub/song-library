@@ -14,4 +14,4 @@ Start the app with `npm start`, then open the local address printed by the serve
 
 AudD recognition automatically updates the song's detected metadata. Lyrics are not searched automatically; you can still paste lyrics into the lyrics panel and press **Save lyrics** to store them in the local song library.
 
-When embedded in iOS, the app publishes now-playing title, artist, album, artwork, and playback position to the Lock Screen and Control Center.
+The app publishes the selected track's title, artist, album, and artwork to the Lock Screen and Control Center through the browser Media Session API, independently of embedded audio tags. On HTTPS hosting it uses a secure artwork URL when one is saved, or the built-in square fallback cover for local-only artwork. Playback and track controls are also available from the system media controls. When embedded in iOS, the app additionally publishes playback position and artwork to the native now-playing bridge.

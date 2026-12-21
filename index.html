@@ -1142,7 +1142,37 @@
       button.innerHTML = playing
         ? '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>'
         : '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
+      if (navigator.mediaSession) {
+        navigator.mediaSession.playbackState = playing ? "playing" : "paused";
+      }
       publishNowPlaying();
+    }
+
+    function updateMediaSessionMetadata(song) {
+      if (!navigator.mediaSession || typeof window.MediaMetadata !== "function") return;
+      if (!song) {
+        navigator.mediaSession.metadata = null;
+        return;
+      }
+
+      const artworkUrl = [song.artworkUrl, song.artUrl].find((source) => {
+        if (typeof source !== "string") return false;
+        try {
+          return new URL(source, document.baseURI).protocol === "https:";
+        } catch {
+          return false;
+        }
+      }) || new URL("./fallback-cover.svg", document.baseURI).href;
+      const artwork = new URL(artworkUrl, document.baseURI).protocol === "https:"
+        ? [{ src: new URL(artworkUrl, document.baseURI).href, sizes: "512x512" }]
+        : [];
+
+      navigator.mediaSession.metadata = new window.MediaMetadata({
+        title: song.title || "Unknown title",
+        artist: song.artist || "Unknown artist",
+        album: song.album || "Unknown album",
+        artwork
+      });
     }
 
     function artworkDataFromImage(image) {
@@ -1388,6 +1418,7 @@
       const hasLyrics = Boolean(song && song.lyrics);
       const index = songs.findIndex((item) => item.id === selectedId);
 
+      updateMediaSessionMetadata(song);
       $("#track-context").textContent = song
         ? `${song.artist || "Unknown artist"} · ${song.album || "Unknown album"}`
         : "Renna Mo · My Song Library";
@@ -1804,6 +1835,31 @@
       }
     }
 
+    function setupMediaSessionActions() {
+      const mediaSession = navigator.mediaSession;
+      if (!mediaSession || typeof mediaSession.setActionHandler !== "function") return;
+
+      const audio = $("#audio");
+      const handlers = {
+        play: () => audio.play().catch(reportPlaybackFailure),
+        pause: () => audio.pause(),
+        seekto: ({ seekTime } = {}) => {
+          if (!Number.isFinite(seekTime) || !Number.isFinite(audio.duration) || audio.duration <= 0) return;
+          audio.currentTime = Math.min(audio.duration, Math.max(0, seekTime));
+        },
+        previoustrack: () => changeTrack(-1),
+        nexttrack: () => changeTrack(1)
+      };
+
+      Object.entries(handlers).forEach(([action, handler]) => {
+        try {
+          mediaSession.setActionHandler(action, handler);
+        } catch (error) {
+          console.warn(`Media Session action "${action}" is unavailable.`, error);
+        }
+      });
+    }
+
     async function addFiles(files) {
       let added = 0;
       for (const file of files) {
@@ -1847,6 +1903,7 @@
       if (added) selectSong(songs[0].id);
     }
 
+    setupMediaSessionActions();
     $("#player-tab").addEventListener("click", () => showView("player"));
     $("#library-tab").addEventListener("click", () => showView("library"));
     $("#play-toggle").addEventListener("click", async () => {
