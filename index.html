@@ -1102,6 +1102,14 @@
       });
     }
 
+    function pictureFromTags(tags) {
+      if (!tags.picture) return null;
+      return new Blob(
+        [new Uint8Array(tags.picture.data)],
+        { type: tags.picture.format || "image/jpeg" }
+      );
+    }
+
     function pictureUrl(picture) {
       if (!picture || !picture.data) return null;
       const bytes = new Uint8Array(picture.data);
@@ -1840,9 +1848,10 @@
       const title = $("#title-input").value.trim();
       const artist = $("#artist-input").value.trim();
       const album = $("#album-input").value.trim();
-      const picture = cover || song.picture || null;
-      const artworkUrl = cover ? "" : song.artworkUrl || "";
       try {
+        const originalPicture = cover ? null : pictureFromTags(await readTags(song.file));
+        const picture = cover || originalPicture || song.picture || null;
+        const artworkUrl = cover || originalPicture ? "" : song.artworkUrl || "";
         await database("put", storedRecord(song, { title, artist, album, picture, artworkUrl }));
         if (song.artUrl && song.artUrl.startsWith("blob:")) URL.revokeObjectURL(song.artUrl);
         song.title = title;
@@ -2001,10 +2010,7 @@
         $("#status").textContent = `Reading ${file.name}…`;
         const tags = await readTags(file);
         const metadata = resolveImportedMetadata(file.name, tags);
-        const picture = tags.picture ? new Blob(
-          [new Uint8Array(tags.picture.data)],
-          { type: tags.picture.format || "image/jpeg" }
-        ) : null;
+        const picture = pictureFromTags(tags);
 
         const record = {
           id: crypto.randomUUID(),
