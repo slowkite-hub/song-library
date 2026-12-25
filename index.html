@@ -160,11 +160,56 @@
       border-radius: 14px;
       background: var(--surface);
       text-align: left;
+      scroll-behavior: smooth;
     }
     #lyrics-text {
       margin: 0;
       white-space: pre-wrap;
       line-height: 1.7;
+    }
+    .lyric-line {
+      display: block;
+      width: 100%;
+      padding: 7px 8px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--muted);
+      line-height: 1.7;
+      text-align: start;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      transition: color .2s ease, background-color .2s ease;
+    }
+    .lyric-line[aria-current="true"] {
+      background: var(--surface-raised);
+      color: var(--text);
+      font-weight: 700;
+    }
+    .lyric-sync {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+    .lyric-sync button {
+      min-width: 38px;
+      min-height: 36px;
+      padding: 4px 9px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--surface-raised);
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .lyric-sync button:disabled { color: var(--muted); opacity: .55; }
+    @media (prefers-reduced-motion: reduce) {
+      .lyrics-panel { scroll-behavior: auto; }
+      .lyric-line { transition: none; }
     }
     #lyrics-input, .edit-form input {
       width: 100%;
@@ -704,8 +749,13 @@
         <div class="lyrics-area">
           <button id="lyrics-toggle" class="lyrics-toggle" type="button" aria-expanded="false" hidden>Show lyrics</button>
           <div id="lyrics-panel" class="lyrics-panel" hidden>
-            <p id="lyrics-text"></p>
-            <textarea id="lyrics-input" placeholder="Paste lyrics here" hidden></textarea>
+            <div id="lyrics-text"></div>
+            <div id="lyric-sync" class="lyric-sync" hidden aria-label="Lyrics sync offset">
+              <button id="lyric-offset-back" type="button" aria-label="Lyrics 0.25 seconds earlier">−0.25</button>
+              <output id="lyric-offset-value" aria-live="polite">0.00 s</output>
+              <button id="lyric-offset-forward" type="button" aria-label="Lyrics 0.25 seconds later">+0.25</button>
+            </div>
+            <textarea id="lyrics-input" placeholder="Paste LRC, JSON segments, or plain lyrics" hidden></textarea>
             <button id="save-lyrics" class="lyrics-save" type="button" hidden>Save lyrics</button>
           </div>
         </div>
@@ -734,7 +784,6 @@
         </div>
 
         <div class="player-extra">
-          <button id="identify-song" class="more-toggle" type="button" disabled>Identify song</button>
           <button id="more-toggle" class="more-toggle" type="button" aria-expanded="false" hidden>More options</button>
           <div id="more-menu" class="more-menu" hidden>
             <button id="edit-details" type="button">Edit song details</button>
@@ -831,7 +880,11 @@
     let shuffleIndex = -1;
     let timelineDragging = false;
     let lastNowPlayingSignature = "";
-    let identifyingSongId = null;
+    let lyricSegments = [];
+    let lyricSyncOffset = 0;
+    let activeLyricIndex = -2;
+    let lyricAnimationFrame = 0;
+    let pendingLyricSeek = null;
 
     function element(tag, className, text) {
       const node = document.createElement(tag);
@@ -1067,6 +1120,148 @@
         }
       }
       return "";
+    }
+
+    function parseLyricTime(value) {
+      if (typeof value === "number") return Number.isFinite(value) && value >= 0 ? value : null;
+      if (typeof value !== "string") return null;
+      const numericTime = Number(value);
+      if (value.trim() !== "" && Number.isFinite(numericTime) && numericTime >= 0) return numericTime;
+      const match = value.trim().match(/^(\d+):([0-5]\d)(?:[.:](\d{1,3}))?$/);
+      if (!match) return null;
+      const fraction = match[3] ? Number(`0.${match[3]}`) : 0;
+      return Number(match[1]) * 60 + Number(match[2]) + fraction;
+    }
+
+    function parseLyrics(lyrics) {
+      if (!lyrics) return [];
+      try {
+        const parsed = JSON.parse(lyrics);
+        const segments = Array.isArray(parsed) ? parsed : parsed && parsed.segments;
+        if (Array.isArray(segments)) {
+          const timedSegments = segments
+            .map((segment, index) => ({
+              time: segment && parseLyricTime(segment.time),
+              text: segment && typeof segment.text === "string" ? segment.text : "",
+              index
+            }))
+            .filter((segment) => segment.time !== null && segment.text.trim() !== "")
+            .sort((left, right) => left.time - right.time || left.index - right.index);
+          if (timedSegments.length) return timedSegments;
+        }
+      } catch {
+        // LRC and plain-text lyrics are not JSON.
+      }
+
+      const timedSegments = [];
+      const timestampPattern = /\[(\d{1,3}):([0-5]\d)(?:[.:](\d{1,3}))?\]/g;
+      lyrics.split(/\r?\n/).forEach((line, index) => {
+        const timestamps = [...line.matchAll(timestampPattern)];
+        if (!timestamps.length) return;
+        const text = line.replace(timestampPattern, "").trim();
+        if (!text) return;
+        timestamps.forEach((timestamp) => {
+          const fraction = timestamp[3] ? Number(`0.${timestamp[3]}`) : 0;
+          timedSegments.push({
+            time: Number(timestamp[1]) * 60 + Number(timestamp[2]) + fraction,
+            text,
+            index
+          });
+        });
+      });
+      return timedSegments.sort((left, right) => left.time - right.time || left.index - right.index);
+    }
+
+    function renderLyrics(song) {
+      const lyricsText = $("#lyrics-text");
+      const lyrics = song ? song.lyrics || "" : "";
+      lyricSegments = parseLyrics(lyrics);
+      activeLyricIndex = -2;
+      lyricsText.textContent = "";
+      lyricsText.hidden = !lyrics;
+      if (lyricSegments.length) {
+        lyricSegments.forEach((segment, index) => {
+          const line = element("button", "lyric-line", segment.text);
+          line.type = "button";
+          line.dir = "auto";
+          line.dataset.lyricIndex = String(index);
+          lyricsText.append(line);
+        });
+      } else if (lyrics) {
+        lyricsText.textContent = lyrics;
+        lyricsText.dir = "auto";
+      }
+      $("#lyric-sync").hidden = !lyricSegments.length;
+      updateLyricOffset();
+      syncLyrics(true);
+    }
+
+    function updateLyricOffset() {
+      $("#lyric-offset-value").textContent = `${lyricSyncOffset > 0 ? "+" : ""}${lyricSyncOffset.toFixed(2)} s`;
+      $("#lyric-offset-back").disabled = lyricSyncOffset <= -0.5;
+      $("#lyric-offset-forward").disabled = lyricSyncOffset >= 0.5;
+    }
+
+    function syncLyrics(scroll = false) {
+      if (!lyricSegments.length) return;
+      const audio = $("#audio");
+      const time = (Number.isFinite(audio.currentTime) ? audio.currentTime : 0) + lyricSyncOffset;
+      let index = -1;
+      for (let candidate = 0; candidate < lyricSegments.length; candidate++) {
+        if (lyricSegments[candidate].time > time) break;
+        index = candidate;
+      }
+      if (index === activeLyricIndex && !scroll) return;
+      const previousIndex = activeLyricIndex;
+      activeLyricIndex = index;
+      $("#lyrics-text").querySelectorAll(".lyric-line").forEach((line, lineIndex) => {
+        if (lineIndex === index) line.setAttribute("aria-current", "true");
+        else line.removeAttribute("aria-current");
+      });
+      if (index >= 0 && (scroll || index !== previousIndex)) {
+        const panel = $("#lyrics-panel");
+        const line = $("#lyrics-text").children[index];
+        if (line) {
+          const panelBounds = panel.getBoundingClientRect();
+          const lineBounds = line.getBoundingClientRect();
+          panel.scrollTop += lineBounds.top - panelBounds.top - (panel.clientHeight - lineBounds.height) / 2;
+        }
+      }
+    }
+
+    function updateLyricsWhilePlaying() {
+      syncLyrics();
+      if (!$("#audio").paused) lyricAnimationFrame = requestAnimationFrame(updateLyricsWhilePlaying);
+      else lyricAnimationFrame = 0;
+    }
+
+    function startLyricsAnimation() {
+      if (!lyricAnimationFrame && lyricSegments.length) {
+        lyricAnimationFrame = requestAnimationFrame(updateLyricsWhilePlaying);
+      }
+    }
+
+    function stopLyricsAnimation() {
+      if (lyricAnimationFrame) cancelAnimationFrame(lyricAnimationFrame);
+      lyricAnimationFrame = 0;
+    }
+
+    function seekToLyric(time) {
+      const audio = $("#audio");
+      const target = Math.max(0, Number(time) - lyricSyncOffset);
+      if (audio.readyState < HTMLMediaElement.HAVE_METADATA) {
+        pendingLyricSeek = Number(time);
+        return;
+      }
+      const boundedTime = Number.isFinite(audio.duration) ? Math.min(target, audio.duration) : target;
+      try {
+        audio.currentTime = boundedTime;
+        renderTimeline(boundedTime);
+        syncLyrics();
+      } catch (error) {
+        console.warn("Could not seek to the selected lyric.", error);
+        $("#player-status").textContent = "Couldn't seek to that lyric yet. Try again in a moment.";
+      }
     }
 
     function hydrate(record) {
@@ -1435,8 +1630,7 @@
       $("#lyrics-toggle").textContent = lyricsOpen ? "Hide lyrics" : "Show lyrics";
       $("#lyrics-toggle").setAttribute("aria-expanded", String(lyricsOpen));
       $("#lyrics-panel").hidden = !song || !lyricsOpen;
-      $("#lyrics-text").textContent = hasLyrics ? song.lyrics : "";
-      $("#lyrics-text").hidden = !hasLyrics;
+      renderLyrics(song);
       $("#lyrics-input").hidden = !song || hasLyrics;
       $("#save-lyrics").hidden = !song || hasLyrics;
       $("#lyrics-input").value = song ? song.lyrics || "" : "";
@@ -1444,10 +1638,6 @@
       $("#next-track").disabled = !song || !hasNextTrack();
       $("#play-toggle").disabled = !song;
       renderPlaybackModes();
-      const identifyButton = $("#identify-song");
-      identifyButton.hidden = !song;
-      identifyButton.disabled = !song || identifyingSongId !== null;
-      identifyButton.textContent = identifyingSongId === (song && song.id) ? "Identifying…" : "Identify song";
       $("#more-toggle").hidden = !song;
       $("#more-toggle").setAttribute("aria-expanded", String(moreOpen));
       $("#more-menu").hidden = !song || !moreOpen || editingDetails;
@@ -1674,72 +1864,6 @@
       }
     }
 
-    async function identifySelectedSong() {
-      const song = songs.find((item) => item.id === selectedId);
-      if (!song || identifyingSongId) return;
-      if (location.protocol !== "http:" && location.protocol !== "https:") {
-        $("#player-status").textContent = "Open the app from its web server to identify songs.";
-        return;
-      }
-      if (song.file.size > 25 * 1024 * 1024) {
-        $("#player-status").textContent = "AudD can identify audio files up to 25 MB.";
-        return;
-      }
-
-      identifyingSongId = song.id;
-      renderPlayer();
-      $("#player-status").textContent = "Sending audio to AudD for identification…";
-      let statusMessage = "";
-      try {
-        const response = await fetch("./api/identify", {
-          method: "POST",
-          headers: {
-            "Content-Type": song.file.type || "application/octet-stream",
-            "X-Audio-Filename": encodeURIComponent(song.name)
-          },
-          body: song.file
-        });
-        const payload = await response.json();
-        if (!response.ok) throw new Error(payload.error || "Could not identify this song.");
-
-        const match = payload.result;
-        if (!match) {
-          statusMessage = "AudD couldn't recognize this audio.";
-          return;
-        }
-
-        const artworkUrl = (match.artwork_url || "")
-          .replace(/\{w\}/g, "600")
-          .replace(/\{h\}/g, "600");
-        const updates = {
-          title: match.title || song.title,
-          artist: match.artist || song.artist,
-          album: match.album || song.album,
-          year: match.release_date ? match.release_date.slice(0, 4) : song.year,
-          artworkUrl: artworkUrl || song.artworkUrl
-        };
-        await database("put", storedRecord(song, updates));
-        Object.assign(song, updates);
-        songs.sort((a, b) => (a.artist || "").localeCompare(b.artist || "") ||
-          (a.title || "").localeCompare(b.title || ""));
-        renderLibrary();
-        if (selectedId === song.id) {
-          statusMessage = `Identified: ${song.title} — ${song.artist}.`;
-        }
-      } catch (error) {
-        console.error("Could not identify the selected song.", error);
-        statusMessage = error.message || "Couldn't identify this song. Please try again.";
-      } finally {
-        identifyingSongId = null;
-        if (selectedId === song.id) {
-          renderPlayer();
-          $("#player-status").textContent = statusMessage;
-        } else {
-          renderPlayer();
-        }
-      }
-    }
-
     async function saveLyrics() {
       const song = songs.find((item) => item.id === selectedId);
       if (!song) return;
@@ -1770,6 +1894,11 @@
         playlist.songIds = playlist.songIds.filter((id) => id !== song.id);
       });
       const wasSelected = selectedId === song.id;
+      if (wasSelected) {
+        stopLyricsAnimation();
+        pendingLyricSeek = null;
+        lyricSyncOffset = 0;
+      }
       if (song.audioUrl) URL.revokeObjectURL(song.audioUrl);
       if (song.artUrl && song.artUrl.startsWith("blob:")) URL.revokeObjectURL(song.artUrl);
       songs = songs.filter((item) => item.id !== song.id);
@@ -1800,6 +1929,11 @@
       const changed = selectedId !== id;
       selectedId = id;
       if (changed && !preserveShuffleQueue) resetShuffleQueue(id);
+      if (changed) {
+        stopLyricsAnimation();
+        pendingLyricSeek = null;
+        lyricSyncOffset = 0;
+      }
       lyricsOpen = false;
       moreOpen = false;
       editingDetails = false;
@@ -1968,7 +2102,22 @@
       $("#audio").addEventListener(eventName, publishNowPlaying);
     });
     $("#audio").addEventListener("play", renderPlaybackState);
-    $("#audio").addEventListener("pause", renderPlaybackState);
+    $("#audio").addEventListener("play", startLyricsAnimation);
+    $("#audio").addEventListener("pause", () => {
+      stopLyricsAnimation();
+      syncLyrics();
+      renderPlaybackState();
+    });
+    ["timeupdate", "seeking", "seeked", "loadedmetadata"].forEach((eventName) => {
+      $("#audio").addEventListener(eventName, () => {
+        syncLyrics();
+        if (eventName === "loadedmetadata" && pendingLyricSeek !== null) {
+          const pendingTime = pendingLyricSeek;
+          pendingLyricSeek = null;
+          seekToLyric(pendingTime);
+        }
+      });
+    });
     $("#audio").addEventListener("ended", () => {
       if (repeatMode === "one") {
         $("#audio").currentTime = 0;
@@ -1988,8 +2137,23 @@
       lyricsOpen = !lyricsOpen;
       renderPlayer();
     });
+    $("#lyrics-text").addEventListener("click", (event) => {
+      const line = event.target.closest(".lyric-line");
+      if (!line || !$("#lyrics-text").contains(line)) return;
+      const segment = lyricSegments[Number(line.dataset.lyricIndex)];
+      if (segment) seekToLyric(segment.time);
+    });
+    $("#lyric-offset-back").addEventListener("click", () => {
+      lyricSyncOffset = Math.max(-0.5, Math.round((lyricSyncOffset - 0.25) * 100) / 100);
+      updateLyricOffset();
+      syncLyrics(true);
+    });
+    $("#lyric-offset-forward").addEventListener("click", () => {
+      lyricSyncOffset = Math.min(0.5, Math.round((lyricSyncOffset + 0.25) * 100) / 100);
+      updateLyricOffset();
+      syncLyrics(true);
+    });
     $("#save-lyrics").addEventListener("click", saveLyrics);
-    $("#identify-song").addEventListener("click", identifySelectedSong);
     $("#more-toggle").addEventListener("click", () => {
       moreOpen = !moreOpen;
       renderPlayer();
